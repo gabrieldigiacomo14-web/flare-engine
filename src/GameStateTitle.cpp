@@ -43,6 +43,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "UtilsMath.h"
 #include "UtilsParsing.h"
 #include "Version.h"
+#include "WebHost.h"
 
 GameStateTitle::GameStateTitle()
 	: GameState()
@@ -221,6 +222,13 @@ void GameStateTitle::logic() {
 			settings->setup_language = true;
 			settings->saveSettings();
 
+#ifdef __EMSCRIPTEN__
+			if (WebHost::fontsMissing()) {
+				inpt->done = true;
+				settings->soft_reset = true;
+				return;
+			}
+#endif
 			delete msg;
 			msg = new MessageEngine();
 			delete font;

@@ -43,6 +43,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "SoundManager.h"
 #include "Stats.h"
 #include "TooltipManager.h"
+#include "WebHost.h"
 
 GameStateConfig::GameStateConfig ()
 	: GameState()
@@ -94,6 +95,14 @@ void GameStateConfig::logicAccept() {
 		mods = new ModManager(NULL);
 		settings->prev_save_slot = -1;
 	}
+#ifdef __EMSCRIPTEN__
+	settings->saveSettings();
+	if (WebHost::fontsMissing()) {
+		inpt->done = true;
+		settings->soft_reset = true;
+		return;
+	}
+#endif
 	delete msg;
 	msg = new MessageEngine();
 

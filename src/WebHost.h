@@ -52,6 +52,10 @@ namespace WebHost {
 	// sounds and music. Returns true if the file has to be downloaded first.
 	bool requestFile(int kind, const std::string& path);
 
+	// Fonts are opened as ordinary files, so the page downloads the ones in use before the engine starts.
+	// Returns true if the saved language or mods need others, which takes a restart (Settings::soft_reset).
+	bool fontsMissing();
+
 	// on-screen keyboard of touch devices
 	void beginText(const std::string& value, size_t max_length);
 	bool takeText(std::string& value, bool& finished);

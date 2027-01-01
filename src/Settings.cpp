@@ -246,7 +246,7 @@ void Settings::loadMobileDefaults() {
 		enable_joystick = false;
 		hardware_cursor = true;
 		touchscreen = true;
-		fullscreen = true;
+		fullscreen = !platform.fullscreen_bypass;
 		dpi_scaling = true;
 	}
 }

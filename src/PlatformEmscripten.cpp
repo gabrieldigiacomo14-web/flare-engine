@@ -40,7 +40,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 Platform platform;
 
 Platform::Platform()
-	: has_exit_button(false)
+	: has_exit_button(true)
 	, is_mobile_device(EM_ASM_INT({ return Module.webHost.touch ? 1 : 0; }) != 0)
 	, force_hardware_cursor(false)
 	, has_lock_file(false)
@@ -58,17 +58,11 @@ Platform::Platform()
 	config_video[Platform::Video::RENDERER] = false;
 	config_video[Platform::Video::HWSURFACE] = false;
 	config_video[Platform::Video::VSYNC] = false;
-	config_video[Platform::Video::TEXTURE_FILTER] = false;
-	config_video[Platform::Video::DPI_SCALING] = false;
-	config_video[Platform::Video::MIN_RENDER_SIZE] = false;
-	config_video[Platform::Video::MAX_RENDER_SIZE] = false;
-	config_video[Platform::Video::FRAME_LIMIT] = false;
+	config_video[Platform::Video::THREADED_IMAGE_LOAD] = false;
 
 	config_input[Platform::Input::JOYSTICK] = false;
 	config_input[Platform::Input::JOYSTICK_DEADZONE] = false;
 	config_input[Platform::Input::JOYSTICK_RUMBLE] = false;
-
-	config_misc[Platform::Misc::MODS] = false;
 }
 
 Platform::~Platform() {

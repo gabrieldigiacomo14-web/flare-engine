@@ -20,7 +20,12 @@ fi
 
 CXX="emcc -std=c++11 $OPT -Isrc $PORTS $IMG $MIX -Wno-deprecated -DNDEBUG"
 export CXX OBJ
-compile() { o="$OBJ/$(basename "$1" .cpp).o"; if [ ! -e "$o" ] || [ -n "$(find src -name '*.h' -newer "$o" -print -quit)" ] || [ "$1" -nt "$o" ] || [ src/PlatformEmscripten.cpp -nt "$o" ]; then echo "  $1"; $CXX -c "$1" -o "$o"; fi; }
+# A file is compiled again when it or anything it includes is newer than its object file.
+compile() {
+	o="$OBJ/$(basename "$1" .cpp).o"; d="${o%.o}.d"
+	if [ -e "$o" ] && [ -e "$d" ] && [ -z "$(find $(sed 's/^[^:]*://; s/\\$//' "$d") -newer "$o" -print -quit 2>&1)" ]; then return; fi
+	echo "  $1"; $CXX -MMD -MF "$d" -c "$1" -o "$o"
+}
 export -f compile
 # the Platform*.cpp files are included by main.cpp
 ls src/*.cpp | grep -v 'src/Platform' | xargs -P "${JOBS:-3}" -I{} bash -c 'compile {}'

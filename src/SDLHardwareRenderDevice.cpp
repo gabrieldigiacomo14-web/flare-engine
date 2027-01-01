@@ -329,7 +329,7 @@ int SDLHardwareRenderDevice::createContextInternal() {
 	int window_w = settings->screen_w;
 	int window_h = settings->screen_h;
 
-	if (settings->fullscreen) {
+	if (settings->fullscreen && !platform.fullscreen_bypass) {
 		w_flags = w_flags | SDL_WINDOW_FULLSCREEN_DESKTOP;
 
 		// make the window the same size as the desktop resolution
@@ -339,7 +339,7 @@ int SDLHardwareRenderDevice::createContextInternal() {
 			window_h = desktop.h;
 		}
 	}
-	else if (fullscreen && is_initialized) {
+	else if (fullscreen && is_initialized && !platform.fullscreen_bypass) {
 		// if the game was previously in fullscreen, resize the window when returning to windowed mode
 		window_w = eset->resolutions.min_screen_w;
 		window_h = eset->resolutions.min_screen_h;

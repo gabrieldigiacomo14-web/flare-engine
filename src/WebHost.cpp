@@ -54,6 +54,9 @@ EM_JS(void, web_image_upload, (int id), {
 EM_JS(int, web_file_request, (int kind, const char* path), {
 	return Module.webHost.requestFile(kind, UTF8ToString(path)) ? 1 : 0;
 });
+EM_JS(int, web_fonts_missing, (), {
+	return Module.webHost.fontsMissing() ? 1 : 0;
+});
 EM_JS(void, web_text_begin, (const char* value, int max_length), {
 	Module.webHost.beginText(UTF8ToString(value), max_length);
 });
@@ -162,6 +165,10 @@ bool WebHost::imagesPending() {
 
 bool WebHost::requestFile(int kind, const std::string& path) {
 	return web_file_request(kind, path.c_str()) != 0;
+}
+
+bool WebHost::fontsMissing() {
+	return web_fonts_missing() != 0;
 }
 
 void WebHost::beginText(const std::string& value, size_t max_length) {

@@ -208,6 +208,7 @@ const webHost = {
     });
     return true;
   },
+  fontsMissing: () => fontsInUse().some((key) => placeholders.has(key)),
   mapLoaded(path) {
     currentMap = path;
     clearTimeout(prefetchTimer);
@@ -297,12 +298,8 @@ async function start() {
     M.FS.writeFile(SAVE_ROOT + "/" + path, saves[path]);
   }
 
-  // Fonts are opened while the engine starts, so the ones this language uses have to be there already.
-  const settings = saves["config/settings.txt"] || "";
-  const chosen = /^language=(\w+)/m.exec(settings);
-  const language = chosen ? chosen[1] : pickLanguage(text);
-  if (!chosen && language !== "en") firstRunLanguage(language);
-  const fonts = fontsFor(text, language);
+  prepareSettings();
+  const fonts = fontsInUse();
   let loaded = 0;
   progress("fonts", 0, fonts.length, "Fonts");
   await Promise.all(fonts.map((key) => fetchToDisk(key).then(() => progress("fonts", ++loaded, fonts.length, "Fonts"))));
@@ -311,7 +308,6 @@ async function start() {
   for (const pack of manifest.packs) if (/^sfx/.test(pack.name)) openPack(packNames.indexOf(pack.name)).catch(() => {});
 
   if (disposed) return;
-  // tell pages apart from games in the browser's audio session, and let the page decide when sound may start
   running = true;
   try {
     M.callMain([]);
@@ -323,26 +319,45 @@ async function start() {
   if (host.onReady) host.onReady();
 }
 
-function pickLanguage(text) {
+const readText = (path) => (M.FS.analyzePath(path).exists ? M.FS.readFile(path, { encoding: "utf8" }) : "");
+
+// Saves travel between computers and phones. The controls that suit one don't suit the other, so they go back to
+// the engine's defaults (Settings::loadMobileDefaults) when the kind of device changes.
+function prepareSettings() {
+  const path = SAVE_ROOT + "/config/settings.txt", devicePath = SAVE_ROOT + "/config/web_device.txt";
+  const device = host.touch ? "touch" : "mouse";
+  const changed = { fullscreen: 0 }; // full screen needs a click, so it never starts by itself
+  const settings = readText(path);
+  if (!/^language=/m.test(settings)) changed.language = pickLanguage();
+  if ((readText(devicePath) || "mouse") !== device) {
+    const touch = host.touch ? 1 : 0;
+    Object.assign(changed, { touch_controls: touch, dpi_scaling: touch, hardware_cursor: touch });
+    if (touch) Object.assign(changed, { mouse_move: 0, no_mouse: 0, enable_joystick: 0 });
+  }
+  const lines = settings.split("\n").filter((line) => !(line.split("=")[0] in changed));
+  for (const name in changed) lines.push(name + "=" + changed[name]);
+  M.FS.writeFile(path, lines.join("\n") + "\n");
+  M.FS.writeFile(devicePath, device);
+}
+
+// The player's Yumina language, if the game has it. English players get the game's own language question.
+function pickLanguage() {
   const wanted = String(host.language || "en").replace("-", "_");
-  const list = text["mods/default/engine/languages.txt"] || "";
-  const codes = list.split(/\r?\n/).map((line) => line.split("=")[0].trim()).filter((code) => /^\w+$/.test(code));
+  const codes = readText("/mods/default/engine/languages.txt").split(/\r?\n/).map((line) => line.split("=")[0].trim()).filter((code) => /^\w+$/.test(code));
   return codes.find((c) => c.toLowerCase() === wanted.toLowerCase()) || codes.find((c) => c.split("_")[0] === wanted.split("_")[0].toLowerCase()) || "en";
 }
 
-function firstRunLanguage(language) {
-  M.FS.writeFile(SAVE_ROOT + "/config/settings.txt", "language=" + language + "\n");
-}
-
-function fontsFor(text, language) {
+// The font files that the saved language and mods use. The engine opens them while it starts, so they have to be
+// on its disk before that.
+function fontsInUse() {
+  const language = (/^language=(\w+)/m.exec(readText(SAVE_ROOT + "/config/settings.txt")) || [0, "en"])[1];
+  const mods = (readText(SAVE_ROOT + "/config/mods.txt") || readText("/mods/mods.txt")).split(/\r?\n/).map((line) => line.trim());
   const found = new Set();
-  for (const mod of ["default", "fantasycore", "empyrean_campaign"]) {
-    for (const block of (text["mods/" + mod + "/engine/font_settings.txt"] || "").split("[font]")) {
+  for (const mod of ["default", ...mods]) {
+    for (const block of readText("/mods/" + mod + "/engine/font_settings.txt").split("[font]")) {
       const styles = {};
       for (const match of block.matchAll(/^style=([^,\s]+),([^,\s]+)/gm)) styles[match[1]] = match[2];
-      const file = styles[language] || styles.default;
-      if (file) found.add(file);
-      if (styles.default) found.add(styles.default);
+      for (const file of [styles[language], styles.default]) if (file) found.add(file);
     }
   }
   return Object.keys(manifest.files).filter((key) => key.includes("/fonts/") && found.has(key.split("/").pop()));
