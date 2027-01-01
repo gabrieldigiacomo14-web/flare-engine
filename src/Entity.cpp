@@ -847,6 +847,14 @@ Rect Entity::getRenderBounds(const FPoint& cam) const {
 			r.y = p.y - ren.offset.y;
 			r.w = ren.src.w;
 			r.h = ren.src.h;
+
+			const Rect& box = activeAnimation->getFrameBox();
+			if (box.w > 0) {
+				r.x = p.x - box.x;
+				r.y = p.y - box.y;
+				r.w = box.w;
+				r.h = box.h;
+			}
 		}
 	}
 

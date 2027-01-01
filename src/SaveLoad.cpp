@@ -76,6 +76,9 @@ void SaveLoad::saveGame() {
 
 	if (game_slot <= 0) return;
 
+	// the saved game of a dead permadeath hero has been deleted (see Avatar.cpp). Don't bring it back.
+	if (pc->stats.permadeath && pc->stats.cur_state == StatBlock::ENTITY_DEAD) return;
+
 	// if needed, create the save file structure
 	Utils::createSaveDir(game_slot);
 

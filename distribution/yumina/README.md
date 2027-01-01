@@ -9,8 +9,8 @@ re-created: they are the same code and the same files as the desktop game.
 ## Differences from the desktop game
 
 - **Pictures** are stored as WebP instead of PNG. Interface art and icons are stored losslessly; large animation sheets
-  are slightly compressed. The pack report lists the measured difference. Very large sheets are cut into smaller ones,
-  which does not change what is drawn.
+  are slightly compressed. The pack report lists the measured difference. The largest sheets (the boss Mez and the
+  minicore mod) are laid out again to fit in a browser's textures, which does not change what is drawn.
 - **Loading**: a map's pictures are downloaded the first time you go there, so the first visit can take longer. Music
   starts once it has been downloaded.
 - **Gamepads** do not work: Yumina does not let cards use them.
@@ -23,16 +23,17 @@ re-created: they are the same code and the same files as the desktop game.
 
 ## Build
 
-Needs Emscripten 4.0.9, Python 3 with Pillow, Node.js, and `flare-game` next to this repository.
+Needs Emscripten 4.0.9, Python 3 with Pillow and NumPy, `cwebp`, Node.js, and `flare-game` next to this repository.
 
 ```sh
-tools/build_engine.sh OUT OBJ                 # flare.js, flare.wasm
-python3 tools/pack_assets.py --help           # pictures, sounds, music and text -> *.glb, *.ogg, manifest.json
-python3 tools/pack_engine.py --packs PACKS    # runtime, engine, manifest, licences, source patch -> flare-engine.glb
+tools/build_engine.sh OUT OBJ                             # flare.js, flare.wasm
+python3 tools/pack_assets.py --frame-box --out PACKS      # pictures, sounds, music, text -> *.glb, *.ogg, manifest.json
+python3 tools/pack_engine.py --out OUT --packs PACKS      # runtime, engine, licences, source patch -> flare-engine.glb
 ```
 
-Then upload every pack to Yumina, list the asset ids in the `flare-packs` variable (see `tools/harness/README.md`), and use the files in `card/` as the
-card's interface. `tools/harness/` runs the card on your own computer in a page that imitates Yumina's sandbox.
+Then upload every pack to Yumina, list the asset ids in the `flare-packs` variable (see `tools/harness/README.md`), and
+use the files in `card/` as the card's interface. `tools/harness/` runs the card on your own computer in a page that
+imitates Yumina's sandbox.
 
 ## Licences
 

@@ -392,8 +392,10 @@ static void EmscriptenMainLoop() {
 
 		logic_ticks += ticks_per_frame;
 
+		// don't skip frames if the game is paused
 		if (gswitch->isPaused()) {
-			logic_ticks = now_ticks + ticks_per_frame;
+			if (now_ticks >= logic_ticks + ticks_per_frame)
+				logic_ticks = now_ticks;
 			break;
 		}
 

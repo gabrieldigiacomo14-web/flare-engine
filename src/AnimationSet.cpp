@@ -81,6 +81,7 @@ void AnimationSet::load() {
 	Color color_mod = Color(255,255,255);
 	Point render_size;
 	Point render_offset;
+	Rect frame_box;
 	std::string type = "";
 	std::string starting_animation = "";
 	bool first_section=true;
@@ -129,6 +130,13 @@ void AnimationSet::load() {
 				// @ATTR render_offset|int, int : X offset, Y offset|Render x/y offset.
 				render_offset.x = Parse::popFirstInt(parser.val);
 				render_offset.y = Parse::popFirstInt(parser.val);
+			}
+			else if (parser.key == "frame_box") {
+				// @ATTR frame_box|int, int, int, int : Width, Height, X offset, Y offset|Compressed animations only. The frame size and offset before empty borders were cut off. Used in place of the frames' own size as the area that reacts to the mouse.
+				frame_box.w = Parse::popFirstInt(parser.val);
+				frame_box.h = Parse::popFirstInt(parser.val);
+				frame_box.x = Parse::popFirstInt(parser.val);
+				frame_box.y = Parse::popFirstInt(parser.val);
 			}
 			else if (parser.key == "blend_mode") {
 				// @ATTR blend_mode|["normal", "add"]|The type of blending used when rendering this animation.
@@ -253,6 +261,10 @@ void AnimationSet::load() {
 		}
 		active_frames.clear();
 		animations.push_back(a);
+	}
+
+	for (size_t i = 0; i < animations.size(); ++i) {
+		animations[i]->setFrameBox(frame_box);
 	}
 
 	if (starting_animation != "") {

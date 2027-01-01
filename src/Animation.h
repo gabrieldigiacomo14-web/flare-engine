@@ -80,6 +80,8 @@ protected:
 
 	Color color_mod;
 
+	Rect frame_box; // x and y are the offset
+
 	float sub_frame_f; // more granular control over sub_frame
 	float speed; // how fast the sub-frames advance
 
@@ -126,6 +128,10 @@ public:
 
 	// return the Renderable of the current frame
 	Renderable getCurrentFrame(unsigned short direction);
+
+	// Size and offset of the frames before empty borders were cut off, or 0 if that is not known. See AnimationSet.cpp
+	void setFrameBox(const Rect& _frame_box) { frame_box = _frame_box; }
+	const Rect& getFrameBox() const { return frame_box; }
 
 	bool isFirstFrame();
 	bool isLastFrame();

@@ -597,6 +597,7 @@ void Utils::removeSaveDir(int slot) {
 
 	if (Filesystem::isDirectory(ss.str())) {
 		Filesystem::removeDirRecursive(ss.str());
+		platform.FSCommit();
 	}
 }
 
