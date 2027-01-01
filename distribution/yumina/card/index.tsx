@@ -189,6 +189,7 @@ export default function FlareCard() {
       <style>{CSS}</style>
       <div ref={stage} className="fl-stage" onPointerDown={wake} onPointerUp={wake}><canvas key={attempt} ref={canvas} className="fl-canvas" tabIndex={-1} /></div>
       {phase === "play" && busy && <div className="fl-busy">Loading</div>}
+      {phase === "play" && my.touch && <p className="fl-turn">Turn the screen sideways for a bigger picture.</p>}
       {phase === "play" && !page && !typing && (
         <button className="fl-corner" aria-label="Game menu" title="Game menu" onClick={() => setPage("menu")}>
           <svg viewBox="0 0 24 24" fill="none" stroke="#f3dfb5" strokeWidth="2.5"><path d="M3 6h18M3 12h18M3 18h18" /></svg>

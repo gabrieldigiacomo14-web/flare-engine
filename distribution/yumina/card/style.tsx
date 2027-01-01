@@ -13,6 +13,8 @@ export var CSS = `
 .fl-busy{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);padding:4px 14px;background:rgba(12,9,7,.8);
   border:1px solid #4a3823;opacity:0;animation:fl-show .2s .5s forwards;pointer-events:none}
 @keyframes fl-show{to{opacity:1}}
+.fl-turn{display:none;position:absolute;left:24px;right:24px;top:calc(50% + 29vw + 20px);margin:0;text-align:center;color:#b5a383;pointer-events:none}
+@media (max-aspect-ratio:3/4){.fl-turn{display:block}}
 .fl-text{position:absolute;top:env(safe-area-inset-top,0px);left:0;right:0;display:flex;gap:8px;padding:8px;background:#17110c;border-bottom:1px solid #4a3823;
   opacity:.98 /* fully opaque, Chrome cuts the same height off the bottom of the game */}
 .fl-text input{flex:1;min-width:0;height:44px;padding:0 12px;font:inherit;color:#e9dcc0;background:#0c0907;border:1px solid #6b5230;
