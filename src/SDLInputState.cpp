@@ -414,7 +414,10 @@ void SDLInputState::handle() {
 					pressing[Input::MAIN1] = true;
 					un_press[Input::MAIN1] = false;
 
-					if (event.tfinger.dy > 0.005) {
+					if (settings->phone_layout) {
+						// what can be scrolled follows the finger there, see WidgetScrollBar::dragContent()
+					}
+					else if (event.tfinger.dy > 0.005) {
 						scroll_up = true;
 					} else if (event.tfinger.dy < -0.005) {
 						scroll_down = true;

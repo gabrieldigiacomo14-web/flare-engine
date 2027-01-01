@@ -124,6 +124,7 @@ MenuPowers::MenuPowers()
 	, tree_loaded(false)
 	, default_power_tab(-1)
 	, upgrade_button_offset(eset->resolutions.icon_size, 0)
+	, tree_spacing(0)
 	, tooltip_text_shield(msg->get("Magical Shield"))
 	, tooltip_text_heal(msg->get("Healing"))
 	, newPowerNotification(false)
@@ -158,6 +159,17 @@ MenuPowers::MenuPowers()
 			// @ATTR upgrade_button_offset|point|X/Y offset of the upgrade button relative to each power icon. Defaults to (ICON_SIZE, 0)
 			else if (infile.key == "upgrade_button_offset")
 				upgrade_button_offset = Parse::toPoint(infile.val);
+
+			// @ATTR swap_rows|int, int, int, int, int, int, int : First column, First row, Spacing, New first column, New first row, New spacing of columns, New spacing of rows|Shows the rows of the power tree as columns, for screens that are wider than high.
+			else if (infile.key == "swap_rows") {
+				tree_pos.x = Parse::popFirstInt(infile.val);
+				tree_pos.y = Parse::popFirstInt(infile.val);
+				tree_spacing = Parse::popFirstInt(infile.val);
+				swapped_pos.x = Parse::popFirstInt(infile.val);
+				swapped_pos.y = Parse::popFirstInt(infile.val);
+				swapped_spacing.x = Parse::popFirstInt(infile.val);
+				swapped_spacing.y = Parse::popFirstInt(infile.val);
+			}
 
 			// @ATTR tooltip_text_shield|string|Text to use in place of "Magical Shield".
 			else if (infile.key == "tooltip_text_shield")
@@ -214,7 +226,10 @@ void MenuPowers::align() {
 	closeButton->pos.x = window_area.x+close_pos.x;
 	closeButton->pos.y = window_area.y+close_pos.y;
 
-	if (tab_control) {
+	if (tab_control && tabs_column.w > 0) {
+		tab_control->setColumn(window_area.x + tabs_column.x, window_area.y + tabs_column.y, tabs_column.w);
+	}
+	else if (tab_control) {
 		tab_control->setMainArea(window_area.x + tab_area.x, window_area.y + tab_area.y, tab_area.w);
 	}
 
@@ -347,12 +362,21 @@ void MenuPowers::loadPowerTree(const std::string &filename) {
 			}
 
 			// Initialize the tab control.
-			tab_control->setMainArea(window_area.x + tab_area.x, window_area.y + tab_area.y, tab_area.w);
+			if (tabs_column.w > 0)
+				tab_control->setColumn(window_area.x + tabs_column.x, window_area.y + tabs_column.y, tabs_column.w);
+			else
+				tab_control->setMainArea(window_area.x + tab_area.x, window_area.y + tab_area.y, tab_area.w);
 		}
 	}
 
 	// create power slots
 	for (size_t i=0; i<slots.size(); i++) {
+		if (tree_spacing > 0) {
+			Point p = power_cell[i].pos;
+			power_cell[i].pos.x = swapped_pos.x + (p.y - tree_pos.y) * swapped_spacing.x / tree_spacing;
+			power_cell[i].pos.y = swapped_pos.y + (p.x - tree_pos.x) * swapped_spacing.y / tree_spacing;
+		}
+
 		if (!power_cell[i].cells.empty() && powers->isValid(power_cell[i].cells[0].id)) {
 			slots[i] = new WidgetSlot(powers->powers[power_cell[i].cells[0].id]->icon, WidgetSlot::HIGHLIGHT_POWER_MENU);
 			slots[i]->setBasePos(power_cell[i].pos.x, power_cell[i].pos.y, Utils::ALIGN_TOPLEFT);
@@ -1397,7 +1421,10 @@ void MenuPowers::createTooltipInputHint(TooltipData* tip_data, bool enable_activ
 	bool show_more_msg = false;
 	std::string more_bind_str;
 
-	if (inpt->mode == InputState::MODE_TOUCHSCREEN) {
+	if (settings->phone_layout) {
+		return; // the actions are next to the description
+	}
+	else if (inpt->mode == InputState::MODE_TOUCHSCREEN) {
 		tip_data->addColoredText('\n' + msg->get("Tap icon again for more options"), font->getColor(FontEngine::COLOR_ITEM_BONUS));
 	}
 	else if (inpt->mode == InputState::MODE_JOYSTICK) {
@@ -1737,6 +1764,28 @@ MenuPowersClick MenuPowers::click(const Point& mouse) {
 	defocusTabLists();
 
 	return result;
+}
+
+/**
+ * If there is a power at this position. It can be improved if it is locked or has another level, even if something that
+ * is required for that is missing now.
+ */
+bool MenuPowers::isPowerAt(const Point& position, bool& can_improve) {
+	int active_tab = (tab_control) ? tab_control->getActiveTab() : 0;
+
+	for (size_t i=0; i<power_cell.size(); i++) {
+		if (!slots[i] || power_cell[i].tab != active_tab || !Utils::isWithinRect(slots[i]->pos, position))
+			continue;
+
+		MenuPowersCell* pcell = power_cell[i].getCurrent();
+		if (!pcell || !isCellVisible(pcell))
+			return false;
+
+		can_improve = !checkUnlocked(pcell) || pcell->next;
+		return true;
+	}
+
+	return false;
 }
 
 void MenuPowers::clickUnlock(PowerID power_index) {

@@ -69,6 +69,12 @@ private:
 	Rect dialog_pos;
 	Rect text_pos;
 	Point text_offset;
+	std::string topic_button; // picture of a button for topics
+	int topic_spacing;
+	bool text_touched;
+
+	bool isTextTapped(const Rect& area);
+	void renderPortrait(Sprite* sprite, const Rect& area);
 	Rect portrait_he;
 	Rect portrait_you;
 

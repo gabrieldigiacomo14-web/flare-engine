@@ -72,6 +72,8 @@ private:
 		std::vector<ConfigOption> options;
 	};
 
+	Rect tabs_column;
+
 	static const int TOUCH_SCALE_MIN = 75;
 	static const int TOUCH_SCALE_MAX = 125;
 

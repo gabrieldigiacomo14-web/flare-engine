@@ -29,6 +29,7 @@ export default function FlareCard() {
   var [page, setPage] = React.useState("");           // open menu page: "", menu, keys, credits
   var [busy, setBusy] = React.useState(false), [muted, setMuted] = React.useState(false);
   var [error, setError] = React.useState(""), [note, setNote] = React.useState("");
+  var [windowed, setWindowed] = React.useState(false); // on phones: a window of the game fills the screen
   var [typing, setTyping] = React.useState(null);     // text field for touch keyboards: { value, max }
   var root = React.useRef(null), stage = React.useRef(null), canvas = React.useRef(null), kit = React.useRef(null);
   if (!kit.current) kit.current = {
@@ -41,7 +42,7 @@ export default function FlareCard() {
 
   /* ---- starting and stopping the engine ---- */
   async function boot(run) {
-    setPhase("loading"); setBusy(false); setTyping(null); progress("Downloading the engine");
+    setPhase("loading"); setBusy(false); setTyping(null); setWindowed(false); progress("Downloading the engine");
     var base = my.load("base");
     base.catch(() => {}); // reported by "await base"
     var engine = my.engine = openEngine(await my.load("engine"));
@@ -66,6 +67,7 @@ export default function FlareCard() {
       onReady: live(() => { setPhase("play"); canvas.current.focus(); }),
       onBusy: live(setBusy),
       onError: live(fail),
+      onWindow: live(setWindowed),
       onTextInput: live((on, value, max) => setTyping(on ? { value: value || "", max: max } : null)),
       onExit: live((again) => { if (again) return reboot(); setPhase("ended"); leave(); }),
       onFullscreen: live(async (on) => { if (await now().isFullscreen() !== on) now().toggleImmersive(); }),
@@ -190,7 +192,7 @@ export default function FlareCard() {
       <div ref={stage} className="fl-stage" onPointerDown={wake} onPointerUp={wake}><canvas key={attempt} ref={canvas} className="fl-canvas" tabIndex={-1} /></div>
       {phase === "play" && busy && <div className="fl-busy">Loading</div>}
       {phase === "play" && my.touch && <p className="fl-turn">Turn the screen sideways for a bigger picture.</p>}
-      {phase === "play" && !page && !typing && (
+      {phase === "play" && !page && !typing && !windowed && (
         <button className="fl-corner" aria-label="Game menu" title="Game menu" onClick={() => setPage("menu")}>
           <svg viewBox="0 0 24 24" fill="none" stroke="#f3dfb5" strokeWidth="2.5"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
         </button>

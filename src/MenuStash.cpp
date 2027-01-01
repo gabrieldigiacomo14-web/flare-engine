@@ -232,7 +232,10 @@ void MenuStash::align() {
 	tabs_area.x += window_area.x;
 	tabs_area.y += window_area.y;
 
-	tab_control->setMainArea(tabs_area.x, tabs_area.y - tab_control->getTabHeight(), tabs_area.w);
+	if (tabs_column.w > 0)
+		tab_control->setColumn(window_area.x + tabs_column.x, window_area.y + tabs_column.y, tabs_column.w);
+	else
+		tab_control->setMainArea(tabs_area.x, tabs_area.y - tab_control->getTabHeight(), tabs_area.w);
 
 	button_close->setPos(window_area.x, window_area.y);
 

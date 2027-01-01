@@ -30,6 +30,8 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "Utils.h"
 #include "Widget.h"
 
+class WidgetButton;
+
 class Menu {
 public:
 	Menu();
@@ -48,6 +50,10 @@ public:
 	Rect window_area;
 	int alignment;
 
+	// On phones, a window fills the screen. Of two that are open together, one covers the other.
+	bool covered;
+	WidgetButton *button_switch; // shows the other one
+
 	virtual bool parseMenuKey(const std::string &key, const std::string &val);
 
 	SoundID sfx_open;
@@ -59,6 +65,7 @@ public:
 
 protected:
 	Sprite *background;
+	Rect tabs_column; // if tabs are below each other: position and width
 
 private:
 	Point window_area_base;

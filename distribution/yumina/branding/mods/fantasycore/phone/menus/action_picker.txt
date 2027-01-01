@@ -1,0 +1,9 @@
+# What can be done with an item or a power. Its description is to the left of this.
+
+pos=0,0,416,540
+align=right
+background=images/menus/action_picker.png
+label_title=184,40,center,center
+close=320,12
+action_list=-40,290
+visible_actions=6,24

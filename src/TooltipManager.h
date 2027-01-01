@@ -43,6 +43,7 @@ public:
 	bool isEmpty();
 	void push(const TooltipData& _tip_data, const Point& _pos, uint8_t _style, size_t tip_index=0);
 	void render();
+	void dock(const Rect& area);
 
 	uint8_t context;
 
@@ -51,7 +52,9 @@ private:
 	std::vector<TooltipData> tip_data;
 	std::vector<Point> pos;
 	std::vector<uint8_t> style;
+	Rect dock_area;
 
+	void renderDocked();
 };
 
 #endif

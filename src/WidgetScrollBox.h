@@ -39,6 +39,7 @@ public:
 	void addChildWidget(Widget* child);
 	void clearChildWidgets();
 	Point input_assist(const Point& mouse);
+	bool isDragged();
 	void logic();
 	void logic(int x, int y);
 	void resize(int w, int h);
@@ -71,6 +72,7 @@ private:
 	float cursor;
 	float cursor_target;
 	WidgetScrollBar * scrollbar;
+	int drag_speed; // pixels per frame
 
 	Point contents_size;
 };

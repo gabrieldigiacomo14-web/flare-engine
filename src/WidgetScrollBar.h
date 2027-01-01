@@ -42,6 +42,15 @@ private:
 		GFX_TOTAL,
 	};
 
+	// what the finger does with the content next to the scroll bar
+	enum {
+		CONTENT_FREE = 0,
+		CONTENT_TOUCHED, // it can still become a tap
+		CONTENT_DRAGGED,
+		CONTENT_RELEASED, // after it was dragged. Lasts for one frame, so that this is not taken for a tap
+		CONTENT_IGNORED // the finger came from somewhere else, or moves sideways
+	};
+
 	void setKnobPos();
 
 	std::string fileName; // the path to the ScrollBar's atlas
@@ -68,6 +77,9 @@ private:
 
 	SoundID sound_activate;
 
+	int content_state;
+	Point content_touch;
+
 public:
 	enum {
 		CLICK_NONE = 0,
@@ -87,6 +99,11 @@ public:
 	Rect getBounds();
 	void render();
 	void refresh(int x, int y, int h, int val, int max);
+
+	int dragContent(const Rect& area, const Point& mouse);
+	bool isContentDragged() {
+		return content_state == CONTENT_DRAGGED || content_state == CONTENT_RELEASED;
+	}
 };
 
 #endif

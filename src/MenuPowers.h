@@ -157,6 +157,12 @@ private:
 
 	Point upgrade_button_offset;
 
+	// the rows of the tree are shown as columns
+	int tree_spacing; // 0 if they are not
+	Point tree_pos;
+	Point swapped_pos;
+	Point swapped_spacing;
+
 	std::vector<MenuPowersCell*> recently_locked_cells;
 
 	std::string tooltip_text_shield;
@@ -180,6 +186,7 @@ public:
 
 	void renderTooltips(const Point& position);
 	MenuPowersClick click(const Point& mouse);
+	bool isPowerAt(const Point& position, bool& can_improve);
 	void clickUnlock(PowerID power_index);
 
 	void setUnlockedPowers();

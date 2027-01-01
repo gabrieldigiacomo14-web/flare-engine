@@ -63,9 +63,11 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "TooltipManager.h"
 #include "UtilsFileSystem.h"
 #include "UtilsParsing.h"
+#include "WidgetButton.h"
 #include "WidgetHorizontalList.h"
 #include "WidgetSlot.h"
 #include "WidgetTooltip.h"
+#include "WebHost.h"
 
 MenuManager::MenuManager()
 	: key_lock(false)
@@ -81,6 +83,10 @@ MenuManager::MenuManager()
 	, keydrag_pos(Point())
 	, action_src(ACTION_SRC_NONE)
 	, drag_post_action(DRAG_POST_ACTION_NONE)
+	, shade(NULL)
+	, hud_count(0)
+	, other_window(NULL)
+	, inventory_in_front(false)
 	, inv(NULL)
 	, pow(NULL)
 	, chr(NULL)
@@ -128,7 +134,7 @@ MenuManager::MenuManager()
 	book = new MenuBook();
 	num_picker = new MenuNumPicker();
 	game_over = new MenuGameOver();
-	action_picker = new MenuConfirm();
+	action_picker = new MenuConfirm(MenuConfirm::ACTION_PICKER_FILE);
 	region_title = new MenuRegionTitle();
 
 	resource_statbars.resize(eset->resource_stats.list.size());
@@ -148,6 +154,7 @@ MenuManager::MenuManager()
 	menus.push_back(enemy);
 	menus.push_back(mini);
 	menus.push_back(region_title);
+	hud_count = menus.size();
 	menus.push_back(chr);
 	menus.push_back(inv);
 	menus.push_back(pow);
@@ -172,6 +179,15 @@ MenuManager::MenuManager()
 	closeAll(); // make sure all togglable menus start closed
 
 	settings->show_hud = true;
+
+	if (settings->phone_layout) {
+		Image *graphics = render_device->createImage(8, 8);
+		if (graphics) {
+			graphics->fillWithColor(Color(0, 0, 0, 176));
+			shade = graphics->createSprite();
+			graphics->unref();
+		}
+	}
 
 	drag_icon->enabled = false;
 	drag_icon->show_disabled_overlay = false;
@@ -348,6 +364,15 @@ void MenuManager::logic() {
 		}
 	}
 
+	updateWindows();
+
+	// choosing a button of the touch controls for a power
+	if (touch_controls->isChoosing()) {
+		touch_controls->logic();
+		pause = true;
+		return;
+	}
+
 	// when selecting item quantities, don't process other menus
 	if (num_picker->visible) {
 		num_picker->logic();
@@ -393,7 +418,11 @@ void MenuManager::logic() {
 			unsigned action = action_picker_map.at(action_picker->action_list->getSelected());
 
 			if (action_src == ACTION_SRC_INVENTORY) {
-				if (action == ACTION_PICKER_INVENTORY_SELECT || action == ACTION_PICKER_INVENTORY_DROP || action == ACTION_PICKER_INVENTORY_SELL || action == ACTION_PICKER_INVENTORY_STASH || action == ACTION_PICKER_INVENTORY_ACTIONBAR) {
+				if (action == ACTION_PICKER_INVENTORY_ACTIONBAR && settings->phone_layout) {
+					ItemID item = inv->inventory[inv->areaOver(action_picker_target)].getItemStackAtPos(action_picker_target).item;
+					touch_controls->chooseSlot(items->items[item]->power);
+				}
+				else if (action == ACTION_PICKER_INVENTORY_SELECT || action == ACTION_PICKER_INVENTORY_DROP || action == ACTION_PICKER_INVENTORY_SELL || action == ACTION_PICKER_INVENTORY_STASH || action == ACTION_PICKER_INVENTORY_ACTIONBAR) {
 					drag_stack = inv->click(action_picker_target);
 					if (!drag_stack.empty()) {
 						actionPickerStartDrag();
@@ -423,6 +452,19 @@ void MenuManager::logic() {
 				}
 				else if (action == ACTION_PICKER_INVENTORY_ACTIVATE) {
 					inv->activate(action_picker_target);
+
+					// what was used takes effect when the game goes on
+					if (settings->phone_layout && !pc->action_queue.empty())
+						closeAll();
+				}
+				else if (action == ACTION_PICKER_INVENTORY_UNEQUIP) {
+					stack = inv->click(action_picker_target);
+					if (!inv->add(stack, MenuInventory::CARRIED, ItemStorage::NO_SLOT, MenuInventory::ADD_PLAY_SOUND, !MenuInventory::ADD_AUTO_EQUIP)) {
+						inv->itemReturn(inv->drop_stack.front());
+						inv->drop_stack.pop();
+					}
+					inv->drag_prev_src = -1;
+					inv->applyEquipment();
 				}
 			}
 			else if (action_src == ACTION_SRC_STASH) {
@@ -479,7 +521,11 @@ void MenuManager::logic() {
 				if (action == ACTION_PICKER_POWERS_SELECT) {
 					MenuPowersClick pow_click = pow->click(action_picker_target);
 					drag_power = pow_click.drag;
-					if (drag_power > 0) {
+					if (drag_power > 0 && settings->phone_layout) {
+						touch_controls->chooseSlot(drag_power);
+						drag_power = 0;
+					}
+					else if (drag_power > 0) {
 						actionPickerStartDrag();
 						drag_src = DRAG_SRC_POWERS;
 
@@ -521,9 +567,17 @@ void MenuManager::logic() {
 
 			action_picker->visible = false;
 			action_picker->tablist.defocus();
+			if (settings->phone_layout && !mouse_dragging) {
+				defocusLeft();
+				defocusRight();
+			}
 		}
 		else if (action_picker->clicked_cancel) {
 			action_picker->tablist.defocus();
+			if (settings->phone_layout) {
+				defocusLeft();
+				defocusRight();
+			}
 		}
 		else {
 			pause = true;
@@ -609,8 +663,20 @@ void MenuManager::logic() {
 	if (!inpt->usingMouse())
 		handleKeyboardNavigation();
 
+	// On phones, go to the other one of two windows
+	if (other_window) {
+		Menu *front = inventory_in_front ? inv : other_window;
+		if (front->button_switch && front->button_switch->checkClick()) {
+			inventory_in_front = !inventory_in_front;
+			defocusLeft();
+			defocusRight();
+			updateWindows();
+		}
+	}
+
 	// Check if the mouse is within any of the visible windows. Excludes the minimap and the exit/pause menu
-	bool is_within_menus = ((book->visible && Utils::isWithinRect(book->window_area, inpt->mouse)) ||
+	bool is_within_menus = (isWindowOpen() ||
+	(book->visible && Utils::isWithinRect(book->window_area, inpt->mouse)) ||
 	(chr->visible && Utils::isWithinRect(chr->window_area, inpt->mouse)) ||
 	(inv->visible && Utils::isWithinRect(inv->window_area, inpt->mouse)) ||
 	(vendor->visible && Utils::isWithinRect(vendor->window_area, inpt->mouse)) ||
@@ -916,7 +982,8 @@ void MenuManager::logic() {
 
 	bool console_open = settings->dev_mode && devconsole->visible;
 	menus_open = (inv->visible || pow->visible || chr->visible || questlog->visible || vendor->visible || talker->visible || book->visible || console_open);
-	pause = (eset->misc.menus_pause && menus_open) || exit->visible || console_open || book->visible;
+	updateWindows();
+	pause = (eset->misc.menus_pause && menus_open) || exit->visible || console_open || book->visible || isWindowOpen();
 
 	touch_controls->visible = inpt->usingTouchscreen() && !menus_open && !exit->visible && !game_over->visible && pc->stats.alive;
 
@@ -1020,7 +1087,7 @@ void MenuManager::logic() {
 					}
 				}
 				else {
-					if (inpt->touch_locked) {
+					if (inpt->mode == InputState::MODE_TOUCHSCREEN) {
 						showActionPicker(vendor, inpt->mouse);
 					}
 					else {
@@ -1070,7 +1137,7 @@ void MenuManager::logic() {
 					stash->tabs[stash->getTab()].updated = true;
 				}
 				else {
-					if (inpt->touch_locked) {
+					if (inpt->mode == InputState::MODE_TOUCHSCREEN) {
 						showActionPicker(stash, inpt->mouse);
 					}
 					else {
@@ -1119,7 +1186,7 @@ void MenuManager::logic() {
 				else {
 					inpt->lock[Input::MAIN1] = true;
 
-					if (inpt->touch_locked) {
+					if (inpt->mode == InputState::MODE_TOUCHSCREEN) {
 						showActionPicker(inv, inpt->mouse);
 					}
 					else {
@@ -1139,7 +1206,7 @@ void MenuManager::logic() {
 			if (pow->visible && Utils::isWithinRect(pow->window_area,inpt->mouse)) {
 				inpt->lock[Input::MAIN1] = true;
 
-				if (inpt->touch_locked) {
+				if (inpt->mode == InputState::MODE_TOUCHSCREEN) {
 					showActionPicker(pow, inpt->mouse);
 				}
 				else {
@@ -1166,7 +1233,7 @@ void MenuManager::logic() {
 				}
 				// allow drag-to-rearrange action bar
 				else if (!act->isWithinMenus(inpt->mouse)) {
-					if (inpt->touch_locked) {
+					if (inpt->mode == InputState::MODE_TOUCHSCREEN) {
 						WidgetSlot* act_slot = act->getSlotFromPosition(inpt->mouse);
 						if (act_slot) {
 							act->tablist.setCurrent(act_slot);
@@ -1602,10 +1669,28 @@ void MenuManager::render() {
 		hudlog_overlapped = true;
 	}
 
+	if (touch_controls->isChoosing()) {
+		renderShade();
+		touch_controls->render();
+		return;
+	}
+
+	updateWindows();
+	const bool window_open = isWindowOpen();
+	if (window_open)
+		renderShade();
+
 	for (size_t i=0; i<menus.size(); i++) {
 		if (menus[i] == hudlog && hudlog_overlapped && !hudlog->hide_overlay) {
 			continue;
 		}
+
+		// nothing of what belongs to the map is shown around a window
+		if (window_open && i < hud_count && menus[i] != hudlog)
+			continue;
+
+		if (menus[i]->visible && (menus[i] == num_picker || menus[i] == action_picker))
+			renderShade();
 
 		menus[i]->render();
 	}
@@ -1618,9 +1703,15 @@ void MenuManager::render() {
 
 	touch_controls->render();
 
+	if (settings->phone_layout && action_picker->visible)
+		renderActionTooltips();
+
 	if (!num_picker->visible && !action_picker->visible && !mouse_dragging && !sticky_dragging) {
-		if (!inpt->usingMouse() || inpt->usingTouchscreen())
+		if (!inpt->usingMouse() || inpt->usingTouchscreen()) {
 			handleKeyboardTooltips();
+			if (settings->phone_layout)
+				chr->renderTooltips(inpt->mouse);
+		}
 		else {
 			// Find tooltips depending on mouse position
 			if (!book->visible) {
@@ -1801,6 +1892,73 @@ void MenuManager::closeRight() {
 	defocusRight();
 }
 
+bool MenuManager::isWindowOpen() {
+	return settings->phone_layout && (inv->visible || pow->visible || chr->visible || questlog->visible || vendor->visible || stash->visible || book->visible || exit->visible);
+}
+
+/**
+ * The inventory is open together with a vendor or the stash. On phones, one of the two covers the other.
+ */
+void MenuManager::updateWindows() {
+	if (!settings->phone_layout)
+		return;
+
+	WebHost::setWindowOpen(isWindowOpen() || touch_controls->isChoosing());
+
+	Menu *other = NULL;
+	if (vendor->visible)
+		other = vendor;
+	else if (stash->visible)
+		other = stash;
+
+	if (other != other_window) {
+		// closing one of them leads back to the map
+		if (!other && inv->visible)
+			closeRight();
+		other_window = other;
+		inventory_in_front = false;
+	}
+
+	setCovered(vendor, other == vendor && inventory_in_front);
+	setCovered(stash, other == stash && inventory_in_front);
+	setCovered(inv, other && !inventory_in_front);
+
+	if (inv->button_switch) {
+		inv->button_switch->enabled = (other != NULL);
+		inv->button_switch->setLabel(other == stash ? msg->get("Stash") : msg->get("Shop"));
+	}
+	if (vendor->button_switch)
+		vendor->button_switch->setLabel(msg->get("Your bag"));
+	if (stash->button_switch)
+		stash->button_switch->setLabel(msg->get("Your bag"));
+}
+
+void MenuManager::setCovered(Menu* window, bool covered) {
+	if (window->covered != covered) {
+		window->covered = covered;
+		window->align();
+	}
+}
+
+void MenuManager::renderShade() {
+	if (shade)
+		render_device->renderScaled(shade, Rect(0, 0, std::max(settings->view_w, settings->view_h), 0));
+}
+
+/**
+ * On phones, the actions for an item or power are next to its description.
+ */
+void MenuManager::renderActionTooltips() {
+	pushMatchingItemsOf(action_picker_target);
+	vendor->renderTooltips(action_picker_target);
+	stash->renderTooltips(action_picker_target);
+	pow->renderTooltips(action_picker_target);
+	inv->renderTooltips(action_picker_target);
+
+	const int margin = eset->tooltips.margin;
+	tooltipm->dock(Rect(margin, margin, action_picker->window_area.x - margin * 2, settings->view_h - margin * 2));
+}
+
 bool MenuManager::isDragging() {
 	return drag_src != DRAG_SRC_NONE;
 }
@@ -1937,6 +2095,10 @@ void MenuManager::showActionPicker(Menu* src_menu, const Point& target) {
 	else if (src_menu == pow) {
 		MenuPowersClick pow_click = pow->click(target);
 
+		// On phones, this shows the description as well. So there is no need to select something first, and touch it again
+		if (settings->phone_layout && pow_click.drag == 0 && pow_click.unlock == 0)
+			pow_click = pow->click(target);
+
 		if (pow_click.drag > 0 || pow_click.unlock > 0) {
 			action_src = ACTION_SRC_POWERS;
 			action_picker_target = target;
@@ -1953,6 +2115,8 @@ void MenuManager::showActionPicker(Menu* src_menu, const Point& target) {
 	}
 	else if (src_menu == inv) {
 		ItemStack inv_click = inv->click(target);
+		if (settings->phone_layout && inv_click.empty())
+			inv_click = inv->click(target);
 		if (inv_click.quantity == 1) {
 			inv->itemReturn(inv_click);
 		}
@@ -1970,8 +2134,14 @@ void MenuManager::showActionPicker(Menu* src_menu, const Point& target) {
 				action_picker_map[action_picker_map.size()] = ACTION_PICKER_INVENTORY_STASH;
 			}
 
-			action_picker->action_list->append(msg->get("Move"), "");
-			action_picker_map[action_picker_map.size()] = ACTION_PICKER_INVENTORY_SELECT;
+			if (!settings->phone_layout) {
+				action_picker->action_list->append(msg->get("Move"), "");
+				action_picker_map[action_picker_map.size()] = ACTION_PICKER_INVENTORY_SELECT;
+			}
+			else if (inv->areaOver(target) == MenuInventory::EQUIPMENT) {
+				action_picker->action_list->append(msg->get("Take off"), "");
+				action_picker_map[action_picker_map.size()] = ACTION_PICKER_INVENTORY_UNEQUIP;
+			}
 
 			if (inv->canUseItem(target)) {
 				action_picker->action_list->append(msg->get("Use"), "");
@@ -1982,11 +2152,16 @@ void MenuManager::showActionPicker(Menu* src_menu, const Point& target) {
 				action_picker_map[action_picker_map.size()] = ACTION_PICKER_INVENTORY_ACTIVATE;
 			}
 
-			if (!inpt->usingMouse() && act->enable_gamepad_nav) {
+			if ((!inpt->usingMouse() && act->enable_gamepad_nav) || settings->phone_layout) {
 				if (inv->canPlaceItemOnActionbar(target)) {
 					action_picker->action_list->append(msg->get("Add to bar"), "");
 					action_picker_map[action_picker_map.size()] = ACTION_PICKER_INVENTORY_ACTIONBAR;
 				}
+			}
+
+			if (settings->phone_layout) {
+				action_picker->action_list->append(msg->get("Move"), "");
+				action_picker_map[action_picker_map.size()] = ACTION_PICKER_INVENTORY_SELECT;
 			}
 
 			action_picker->action_list->append(msg->get("Drop"), "");
@@ -2000,6 +2175,8 @@ void MenuManager::showActionPicker(Menu* src_menu, const Point& target) {
 	}
 	else if (src_menu == stash) {
 		ItemStack stash_click = stash->click(target);
+		if (settings->phone_layout && stash_click.empty())
+			stash_click = stash->click(target);
 		if (stash_click.quantity == 1) {
 			stash->itemReturn(stash_click);
 		}
@@ -2017,6 +2194,8 @@ void MenuManager::showActionPicker(Menu* src_menu, const Point& target) {
 	}
 	else if (src_menu == vendor) {
 		ItemStack vendor_click = vendor->click(target);
+		if (settings->phone_layout && vendor_click.empty())
+			vendor_click = vendor->click(target);
 		if (vendor_click.quantity == 1) {
 			vendor->itemReturn(vendor_click);
 		}
@@ -2030,8 +2209,22 @@ void MenuManager::showActionPicker(Menu* src_menu, const Point& target) {
 		}
 	}
 
-	if (!action_picker_map.empty())
+	if (!action_picker_map.empty()) {
 		action_picker->show();
+	}
+	else if (settings->phone_layout) {
+		// there is nothing to do with it now, but there is still the description
+		bool can_improve = false;
+		if (src_menu == vendor && !vendor->getItemStackAtPos(target).empty())
+			action_picker->action_list->append(msg->get("Buy"), "");
+		else if (src_menu != pow || !pow->isPowerAt(target, can_improve))
+			return;
+		else if (can_improve)
+			action_picker->action_list->append(msg->get("Upgrade"), "");
+
+		action_picker_target = target;
+		action_picker->showDisabled();
+	}
 }
 
 void MenuManager::actionPickerStartDrag() {
@@ -2045,6 +2238,8 @@ void MenuManager::actionPickerStartDrag() {
 }
 
 MenuManager::~MenuManager() {
+	WebHost::setWindowOpen(false);
+
 	Utils::logInfo("Cleaning up: MenuManager");
 
 	for (size_t i = 0; i < resource_statbars.size(); ++i) {
@@ -2082,4 +2277,5 @@ MenuManager::~MenuManager() {
 	delete subtitles;
 
 	delete drag_icon;
+	delete shade;
 }

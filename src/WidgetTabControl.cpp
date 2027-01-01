@@ -37,6 +37,7 @@ WidgetTabControl::WidgetTabControl()
 	, button_next(new WidgetButton(WidgetButton::DIR_RIGHT_FILE))
 	, show_buttons(false)
 	, sound_activate(0)
+	, is_column(false)
 {
 
 	loadGraphics();
@@ -193,6 +194,40 @@ void WidgetTabControl::setMainArea(int x, int y, int w) {
 	int button_y_offset = tabs_area.y + ((tabs_area.h - button_prev->pos.h) / 2);
 	button_prev->setPos(tabs_area.x, button_y_offset);
 	button_next->setPos(tabs_area.x + w - button_next->pos.w, button_y_offset);
+}
+
+/**
+ * The same for tabs that are below each other.
+ */
+void WidgetTabControl::setColumn(int x, int y, int w) {
+	const int tab_h = active_tab_surface ? active_tab_surface->getGraphicsHeight() : 0;
+	const int spacing = tab_h / 8;
+
+	is_column = true;
+	show_buttons = false;
+
+	tabs_area = Rect(x, y, w, 0);
+
+	for (size_t i = 0; i < tabs.size(); ++i) {
+		tabs[i] = Rect(x, y + tabs_area.h, w, tab_h);
+		if (enabled[i])
+			tabs_area.h += tab_h + spacing;
+
+		active_labels[i].setPos(x + w/2, tabs[i].y + tab_h/2);
+		active_labels[i].setJustify(FontEngine::JUSTIFY_CENTER);
+		active_labels[i].setVAlign(LabelInfo::VALIGN_CENTER);
+		active_labels[i].setText(titles[i]);
+		active_labels[i].setColor(font->getColor(FontEngine::COLOR_WIDGET_NORMAL));
+
+		inactive_labels[i].setPos(x + w/2, tabs[i].y + tab_h/2);
+		inactive_labels[i].setJustify(FontEngine::JUSTIFY_CENTER);
+		inactive_labels[i].setVAlign(LabelInfo::VALIGN_CENTER);
+		inactive_labels[i].setText(titles[i]);
+		inactive_labels[i].setColor(font->getColor(FontEngine::COLOR_WIDGET_DISABLED));
+	}
+
+	if (!enabled[active_tab])
+		getNext();
 }
 
 /**
@@ -448,7 +483,12 @@ unsigned WidgetTabControl::getPrevEnabledTab(unsigned tab) {
 	return tab;
 }
 
+/**
+ * How much room the tabs need above their content.
+ */
 int WidgetTabControl::getTabHeight() {
+	if (is_column)
+		return 0;
 	return (active_tab_surface ? active_tab_surface->getGraphicsHeight() : 0);
 }
 

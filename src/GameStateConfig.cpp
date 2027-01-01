@@ -46,16 +46,20 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "WebHost.h"
 
 GameStateConfig::GameStateConfig ()
-	: GameState()
+	: GameState(true)
 	, menu_config(new MenuConfig(MenuConfig::IS_GAME_STATE))
 {
 	has_frame_background = menu_config->show_frame_background;
+
+	if (settings->phone_layout)
+		WebHost::setWindowOpen(true);
 
 	// don't save settings if we close the game while in this menu
 	save_settings_on_exit = false;
 }
 
 GameStateConfig::~GameStateConfig() {
+	WebHost::setWindowOpen(false);
 	delete menu_config;
 }
 

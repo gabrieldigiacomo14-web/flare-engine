@@ -37,6 +37,7 @@ WidgetScrollBox::WidgetScrollBox(int width, int height)
 	, cursor(0)
 	, cursor_target(0)
 	, scrollbar(new WidgetScrollBar(WidgetScrollBar::DEFAULT_FILE))
+	, drag_speed(0)
 {
 	pos.x = pos.y = 0;
 	pos.w = width;
@@ -135,7 +136,7 @@ void WidgetScrollBox::scrollToTop() {
 
 Point WidgetScrollBox::input_assist(const Point& mouse) {
 	Point new_mouse;
-	if (Utils::isWithinRect(pos,mouse)) {
+	if (Utils::isWithinRect(pos,mouse) && !isDragged()) {
 		new_mouse.x = mouse.x-pos.x;
 		new_mouse.y = mouse.y-pos.y + static_cast<int>(cursor);
 	}
@@ -145,6 +146,13 @@ Point WidgetScrollBox::input_assist(const Point& mouse) {
 		new_mouse.y = -1;
 	}
 	return new_mouse;
+}
+
+/**
+ * True while the content follows a finger, which then does not touch what is in the box
+ */
+bool WidgetScrollBox::isDragged() {
+	return scrollbar->isContentDragged();
 }
 
 void WidgetScrollBox::logic() {
@@ -170,6 +178,20 @@ void WidgetScrollBox::logic(int x, int y) {
 	}
 	else {
 		inpt->lock_scroll = false;
+	}
+
+	const bool was_dragged = isDragged();
+	const int drag_amount = scrollbar->dragContent(pos, mouse);
+	if (isDragged()) {
+		if (inpt->pressing[Input::MAIN1]) {
+			scrollTo(static_cast<int>(cursor) + drag_amount);
+			drag_speed = (drag_speed + drag_amount) / 2;
+		}
+		else if (was_dragged) {
+			// the content goes on for a while
+			scroll(drag_speed * settings->max_frames_per_sec / 5);
+			drag_speed = 0;
+		}
 	}
 
 	// check ScrollBar clicks

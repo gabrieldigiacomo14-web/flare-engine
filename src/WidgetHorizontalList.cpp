@@ -23,6 +23,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "FontEngine.h"
 #include "InputState.h"
 #include "RenderDevice.h"
+#include "Settings.h"
 #include "SharedResources.h"
 #include "TooltipManager.h"
 #include "WidgetButton.h"
@@ -42,6 +43,7 @@ WidgetHorizontalList::WidgetHorizontalList()
 	, enabled(true)
 	, has_action(false)
 	, max_visible_actions(2)
+	, action_spacing(0)
 {
 	// we want the dimensions of a regular button, so load a temporary one here
 	WidgetButton *temp = new WidgetButton(WidgetButton::DEFAULT_FILE);
@@ -186,6 +188,8 @@ void WidgetHorizontalList::refresh() {
 	scroll_type = multipleActionsVisible() ? SCROLL_VERTICAL : SCROLL_HORIZONTAL;
 
 	int content_width = eset->widgets.horizontal_list_text_width;
+	if (settings->phone_layout)
+		content_width = std::min(content_width, eset->resolutions.icon_size * 15 / 4); // next to larger text, in a smaller window
 	bool is_enabled = !isEmpty() && enabled;
 
 	button_left->enabled = is_enabled && !multipleActionsVisible();
@@ -202,7 +206,8 @@ void WidgetHorizontalList::refresh() {
 			int y_offset = pos.y + (button_left->pos.h / 2);
 			if (multipleActionsVisible()) {
 				int action_count = static_cast<int>(std::min(max_visible_actions, list_items.size()));
-				y_offset += (-action_button_size.y * action_count / 2) + action_button_size.y * static_cast<int>(i);
+				int step = action_button_size.y + action_spacing;
+				y_offset += (action_spacing - step * action_count) / 2 + step * static_cast<int>(i);
 			}
 			else {
 				y_offset += (-action_button_size.y / 2);

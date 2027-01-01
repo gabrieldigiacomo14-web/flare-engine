@@ -1030,11 +1030,16 @@ void GameStatePlay::logic() {
 	}
 
 	// what is shown while the hero can move was made for phones, the big windows were not
-	bool phone_view = settings->phone_view;
-	if (!requestedGameState)
-		render_device->setPhoneView(!menu->menus_open && !menu->exit->visible);
-	if (settings->phone_layout && settings->phone_view != phone_view)
-		refreshWidgets();
+	// books have the same size everywhere
+	if (settings->phone_layout && !requestedGameState) {
+		const unsigned short view_h = settings->view_h;
+		Point book_size;
+		if (menu->book->visible)
+			book_size = Point(menu->book->window_area.w + 2 * eset->tooltips.margin, menu->book->window_area.h + 2 * eset->tooltips.margin);
+		render_device->setPhoneView(true, book_size);
+		if (settings->view_h != view_h)
+			refreshWidgets();
+	}
 
 	// reload music if changed in the pause menu
 	if (menu->exit->reload_music) {

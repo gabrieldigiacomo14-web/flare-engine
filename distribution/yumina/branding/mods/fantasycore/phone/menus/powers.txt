@@ -1,0 +1,14 @@
+# The rows of the skill tree are columns here. Tabs are on the right.
+
+pos=0,0,960,540
+align=center
+soundfx_open=soundfx/inventory/inventory_page.ogg
+soundfx_close=soundfx/inventory/inventory_book.ogg
+
+label_title=800,40,center,center
+close=864,14
+tab_area=16,14,710,452
+tabs_column=736,86,208
+unspent_points=32,500,left,center
+swap_rows=96,136,128,28,30,140,112
+upgrade_button_offset=66,10

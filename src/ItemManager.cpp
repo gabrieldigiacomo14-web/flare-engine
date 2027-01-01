@@ -1668,7 +1668,10 @@ void ItemManager::getTooltipInputHint(TooltipData& tip, ItemStack stack, int con
 	bool show_more_msg = false;
 	std::string more_bind_str;
 
-	if (inpt->mode == InputState::MODE_TOUCHSCREEN) {
+	if (settings->phone_layout) {
+		return; // the actions are next to the description
+	}
+	else if (inpt->mode == InputState::MODE_TOUCHSCREEN) {
 		tip.addColoredText('\n' + msg->get("Tap icon again for more options"), font->getColor(FontEngine::COLOR_ITEM_BONUS));
 	}
 	else if (inpt->mode == InputState::MODE_JOYSTICK) {

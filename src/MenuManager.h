@@ -92,6 +92,7 @@ private:
 		ACTION_PICKER_INVENTORY_DROP = 3,
 		ACTION_PICKER_INVENTORY_SELL = 4,
 		ACTION_PICKER_INVENTORY_STASH = 5,
+		ACTION_PICKER_INVENTORY_UNEQUIP = 6,
 	};
 
 	enum {
@@ -146,6 +147,18 @@ private:
 	void showActionPicker(Menu* src_menu, const Point& target);
 
 	void actionPickerStartDrag();
+
+	// On phones, each of the larger menus is a window that fills the screen
+	bool isWindowOpen();
+	void updateWindows();
+	void setCovered(Menu* window, bool covered);
+	void renderShade();
+	void renderActionTooltips();
+
+	Sprite *shade; // darkens what is behind a window
+	size_t hud_count; // how many of the menus belong to the map and not to a window
+	Menu *other_window; // that is open together with the inventory
+	bool inventory_in_front;
 
 public:
 	explicit MenuManager();

@@ -264,7 +264,7 @@ public:
 	void renderScaled(Sprite* sprite, const Rect& dest);
 
 	/** Switches between the view for phones and the normal one. Does nothing on other devices. */
-	void setPhoneView(bool enable);
+	void setPhoneView(bool enable, const Point& min_size = Point());
 	virtual void setBackgroundColor(Color color);
 	virtual void setFullscreen(bool enable_fullscreen);
 	virtual unsigned short getRefreshRate();
@@ -306,6 +306,8 @@ protected:
 
 	Rect m_clip;
 	Rect m_dest;
+
+	Point phone_min_size; // of the view, for something larger than the usual windows on phones
 
 	float draw_scale;
 	Point draw_from;

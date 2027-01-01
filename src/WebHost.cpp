@@ -63,6 +63,9 @@ EM_JS(void, web_text_begin, (const char* value, int max_length), {
 EM_JS(void, web_map_loaded, (const char* filename), {
 	Module.webHost.mapLoaded(UTF8ToString(filename));
 });
+EM_JS(void, web_window_open, (int open), {
+	Module.webHost.windowOpen(!!open);
+});
 EM_JS(void, web_commit, (), {
 	Module.webHost.commit();
 });
@@ -189,6 +192,14 @@ bool WebHost::takeText(std::string& value, bool& finished) {
 
 void WebHost::mapLoaded(const std::string& filename) {
 	web_map_loaded(filename.c_str());
+}
+
+void WebHost::setWindowOpen(bool open) {
+	static bool is_open = false;
+	if (is_open != open) {
+		is_open = open;
+		web_window_open(open ? 1 : 0);
+	}
 }
 
 void WebHost::commitFiles() {

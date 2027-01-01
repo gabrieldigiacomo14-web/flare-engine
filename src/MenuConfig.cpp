@@ -59,6 +59,9 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "WidgetScrollBox.h"
 #include "WidgetTabControl.h"
 
+// shorter than the usual one, for a column of buttons
+static const std::string SIDE_BUTTON_FILE = "images/menus/buttons/button_side.png";
+
 MenuConfig::ConfigOption::ConfigOption()
 	: enabled(false)
 	, label(NULL)
@@ -120,9 +123,9 @@ MenuConfig::MenuConfig (bool _is_game_state)
 	, mod_filter_unknown(false)
 	, child_widget()
 	, tab_control(new WidgetTabControl())
-	, ok_button(new WidgetButton(WidgetButton::DEFAULT_FILE))
-	, defaults_button(new WidgetButton(WidgetButton::DEFAULT_FILE))
-	, cancel_button(new WidgetButton(WidgetButton::DEFAULT_FILE))
+	, ok_button(new WidgetButton(settings->phone_layout ? SIDE_BUTTON_FILE : WidgetButton::DEFAULT_FILE))
+	, defaults_button(new WidgetButton(settings->phone_layout ? SIDE_BUTTON_FILE : WidgetButton::DEFAULT_FILE))
+	, cancel_button(new WidgetButton(settings->phone_layout ? SIDE_BUTTON_FILE : WidgetButton::DEFAULT_FILE))
 	, background(NULL)
 	, input_confirm(new MenuConfirm())
 	, defaults_confirm(new MenuConfirm())
@@ -592,6 +595,22 @@ void MenuConfig::init() {
 		tab_control->setEnabled(static_cast<unsigned>(MODS_TAB), false);
 	}
 
+	// there is nothing to choose on phones for what follows from the screen, or from using fingers
+	if (settings->phone_layout) {
+		cfg_tabs[VIDEO_TAB].setOptionEnabled(Platform::Video::DPI_SCALING, false);
+		cfg_tabs[VIDEO_TAB].setOptionEnabled(Platform::Video::MIN_RENDER_SIZE, false);
+		cfg_tabs[VIDEO_TAB].setOptionEnabled(Platform::Video::MAX_RENDER_SIZE, false);
+		cfg_tabs[INTERFACE_TAB].setOptionEnabled(Platform::Interface::HARDWARE_CURSOR, false);
+		for (int i = 0; i < Platform::Input::COUNT; ++i) {
+			if (i != Platform::Input::TOUCH_SCALE)
+				cfg_tabs[INPUT_TAB].setOptionEnabled(i, false);
+		}
+		for (size_t i = 0; i < keybinds_lstb.size(); ++i) {
+			cfg_tabs[KEYBINDS_TAB].setOptionEnabled(static_cast<int>(i), false);
+		}
+		tab_control->setEnabled(static_cast<unsigned>(MODS_TAB), false);
+	}
+
 	// some mod-specific settings can disable options
 	if (!eset->misc.mouse_move_enabled) {
 		cfg_tabs[INPUT_TAB].setOptionEnabled(Platform::Input::MOUSE_MOVE, false);
@@ -786,6 +805,11 @@ bool MenuConfig::parseKey(FileParser &infile, int &x1, int &y1, int &x2, int &y2
 		// @ATTR tab_offset|point|Offset for the row of tabs.
 		tab_offset.x = x1;
 		tab_offset.y = y1;
+	}
+	else if (infile.key == "tabs_column") {
+		// @ATTR tabs_column|int, int, int : X, Y, Width|The tabs are below each other at this position, instead of in a row above the frame.
+		tabs_column = Rect(x1, y1, x2, 0);
+		tab_control->is_column = (x2 > 0);
 	}
 	else if (infile.key == "background_offset") {
 		// @ATTR background_offset|point|Offset of the background image. Defaults to a calculated value based on the tab height.
@@ -1670,7 +1694,10 @@ void MenuConfig::placeLabeledWidgetAuto(int tab, int cfg_index) {
 }
 
 void MenuConfig::refreshWidgets() {
-	tab_control->setMainArea(((settings->view_w - eset->resolutions.frame_w)/2) + tab_offset.x, ((settings->view_h - eset->resolutions.frame_h)/2) + tab_offset.y, eset->resolutions.frame_w);
+	if (tabs_column.w > 0)
+		tab_control->setColumn(((settings->view_w - eset->resolutions.frame_w)/2) + tabs_column.x, ((settings->view_h - eset->resolutions.frame_h)/2) + tabs_column.y, tabs_column.w);
+	else
+		tab_control->setMainArea(((settings->view_w - eset->resolutions.frame_w)/2) + tab_offset.x, ((settings->view_h - eset->resolutions.frame_h)/2) + tab_offset.y, eset->resolutions.frame_w);
 
 	frame.x = ((settings->view_w - eset->resolutions.frame_w)/2) + frame_offset.x;
 	frame.y = ((settings->view_h - eset->resolutions.frame_h)/2) + tab_control->getTabHeight() + frame_offset.y;

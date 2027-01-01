@@ -47,6 +47,7 @@ WidgetListBox::WidgetListBox(int height, const std::string& _fileName)
 	, clicked(false)
 	, rows(std::vector<Rect>(height,Rect()))
 	, scrollbar(new WidgetScrollBar(WidgetScrollBar::DEFAULT_FILE))
+	, drag_rest(0)
 	, sound_activate(0)
 	, pos_scroll()
 	, pressed(false)
@@ -125,6 +126,16 @@ bool WidgetListBox::checkClickAt(int x, int y) {
 	}
 	else {
 		inpt->lock_scroll = false;
+	}
+
+	if (has_scroll_bar) {
+		drag_rest += scrollbar->dragContent(scroll_area, mouse);
+		for (; drag_rest >= pos.h; drag_rest -= pos.h)
+			scrollDown();
+		for (; drag_rest <= -pos.h; drag_rest += pos.h)
+			scrollUp();
+		if (!scrollbar->isContentDragged())
+			drag_rest = 0;
 	}
 
 	// check ScrollBar clicks

@@ -18,13 +18,18 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "EngineSettings.h"
 #include "InputState.h"
 #include "Avatar.h"
+#include "EngineSettings.h"
+#include "FontEngine.h"
 #include "MenuActionBar.h"
 #include "MenuManager.h"
 #include "MenuTouchControls.h"
+#include "MessageEngine.h"
+#include "PowerManager.h"
 #include "RenderDevice.h"
 #include "Settings.h"
 #include "SharedGameResources.h"
 #include "SharedResources.h"
+#include "SoundManager.h"
 #include "WidgetSlot.h"
 
 MenuTouchControls::MenuTouchControls()
@@ -34,6 +39,8 @@ MenuTouchControls::MenuTouchControls()
 	, menu_icons(loadPicture("images/menus/actionbar_trim.png"))
 	, options_icon(loadPicture("images/menus/touch_options.png"))
 	, prev_touch_scale(settings->touch_scale)
+	, choosing_power(0)
+	, choosing_timer(0)
 {
 	visible = false;
 
@@ -51,6 +58,12 @@ MenuTouchControls::MenuTouchControls()
 	addSlot(7, -390, -48, 37);
 	addSlot(8, -382, -134, 37);
 	addSlot(9, -344, -216, 37);
+
+	sfx_open = snd->load(eset->widgets.sound_activate, "Touch controls");
+
+	label_choose.setFont("font_captions");
+	label_choose.setColor(font->getColor(FontEngine::COLOR_MENU_NORMAL));
+	label_hint.setColor(font->getColor(FontEngine::COLOR_MENU_NORMAL));
 
 	const int menu_count = static_cast<int>(MenuActionBar::MENU_COUNT);
 	for (int i = 0; i <= menu_count; ++i) {
@@ -96,9 +109,15 @@ void MenuTouchControls::align() {
 		button.center.y = static_cast<int>(static_cast<float>(button.offset.y) * scale) + settings->view_h;
 		button.radius = static_cast<int>(static_cast<float>(button.size) * scale);
 	}
+
+	label_choose.setPos(eset->resolutions.icon_size / 2, eset->resolutions.icon_size / 2);
+	label_hint.setPos(eset->resolutions.icon_size / 2, eset->resolutions.icon_size / 2 + 56);
 }
 
 bool MenuTouchControls::isShown(const Button& button) {
+	if (choosing_power != 0)
+		return button.slot != -1 && static_cast<unsigned>(button.slot) < menu->act->slots_count && menu->act->slots[button.slot];
+
 	if (button.menu == MENU_OPTIONS)
 		return true;
 	if (button.menu != -1)
@@ -135,7 +154,42 @@ int MenuTouchControls::findButton(const Point& p) {
 	return found;
 }
 
+void MenuTouchControls::chooseSlot(PowerID power) {
+	if (!powers->isValid(power))
+		return;
+
+	choosing_power = power;
+	choosing_timer = 0;
+
+	label_choose.setText(msg->getv("Choose a button for %s", powers->powers[power]->name.c_str()));
+	label_hint.setText("");
+	for (unsigned i = 0; i < menu->act->slots_count; ++i) {
+		if (menu->act->hotkeys[i] == power)
+			label_hint.setText(msg->get("Tap the one that has it to take it off."));
+	}
+}
+
 bool MenuTouchControls::press(long int id, const Point& p) {
+	if (choosing_power != 0) {
+		// a touch next to the buttons ends this as well
+		int chosen = (choosing_timer == 0) ? findButton(p) : -1;
+		if (chosen != -1 && menu->act->assign(static_cast<unsigned>(buttons[chosen].slot), choosing_power)) {
+			snd->play(sfx_open, snd->DEFAULT_CHANNEL, snd->NO_POS, !snd->LOOP);
+			choosing_timer = settings->max_frames_per_sec * 2 / 3;
+			label_hint.setText("");
+		}
+		else if (chosen == -1) {
+			choosing_power = 0;
+		}
+
+		// this finger does nothing else
+		Finger finger;
+		finger.id = id;
+		finger.button = 0;
+		fingers.push_back(finger);
+		return true;
+	}
+
 	if (!visible || !settings->touchscreen)
 		return false;
 
@@ -229,6 +283,12 @@ void MenuTouchControls::logic() {
 		prev_touch_scale = settings->touch_scale;
 	}
 
+	if (choosing_timer > 0) {
+		choosing_timer--;
+		if (choosing_timer == 0)
+			choosing_power = 0;
+	}
+
 	for (size_t i = 0; i < buttons.size(); ++i) {
 		if (!visible)
 			buttons[i].fingers = buttons[i].waiting = 0;
@@ -254,7 +314,8 @@ void MenuTouchControls::renderPicture(Sprite* picture, const Button& button) {
 }
 
 void MenuTouchControls::render() {
-	if (!visible || !settings->touchscreen || !settings->show_hud)
+	const bool choosing = (choosing_power != 0);
+	if (!choosing && (!visible || !settings->touchscreen || !settings->show_hud))
 		return;
 
 	const int icon_size = eset->resolutions.icon_size;
@@ -288,8 +349,8 @@ void MenuTouchControls::render() {
 		else {
 			renderPicture(round_button, button);
 			render_device->setDrawScale(static_cast<float>(button.radius) * 1.14f / static_cast<float>(icon_size), slot_center, button.center);
-			slot->show_disabled_overlay = true;
-			slot->highlight = (menu->act->twostep_slot == button.slot); // the next touch chooses the place for this power
+			slot->show_disabled_overlay = !choosing;
+			slot->highlight = choosing ? (menu->act->hotkeys[button.slot] == choosing_power) : (menu->act->twostep_slot == button.slot); // the next touch chooses the place for this power
 		}
 		slot->show_amount = false;
 		slot->render();
@@ -305,9 +366,15 @@ void MenuTouchControls::render() {
 	}
 
 	render_device->setDrawScale(1.f, Point(), Point());
+
+	if (choosing) {
+		label_choose.render();
+		label_hint.render();
+	}
 }
 
 MenuTouchControls::~MenuTouchControls() {
+	snd->unload(sfx_open);
 	delete round_button;
 	delete menu_button;
 	delete menu_icons;

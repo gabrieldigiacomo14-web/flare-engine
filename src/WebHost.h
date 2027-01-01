@@ -63,8 +63,17 @@ namespace WebHost {
 	// lets the page fetch the files of neighbouring maps ahead of time
 	void mapLoaded(const std::string& filename);
 
+	// the page hides its own button while something fills the whole screen of a phone
+	void setWindowOpen(bool open);
+
 	void commitFiles();
 	void exited(bool restart);
+}
+
+#else
+
+namespace WebHost {
+	inline void setWindowOpen(bool) {}
 }
 
 #endif // __EMSCRIPTEN__

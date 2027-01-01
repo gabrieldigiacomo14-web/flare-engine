@@ -37,6 +37,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "NPC.h"
 #include "RenderDevice.h"
 #include "SharedResources.h"
+#include "Settings.h"
 #include "SharedGameResources.h"
 #include "StatBlock.h"
 #include "UtilsParsing.h"
@@ -59,6 +60,8 @@ MenuTalker::MenuTalker()
 	, dialog_node(-1)
 	, event_cursor(0)
 	, first_interaction(false)
+	, topic_spacing(0)
+	, text_touched(false)
 	, font_who("font_regular")
 	, font_dialog("font_regular")
 	, topic_color_normal(font->getColor(FontEngine::COLOR_MENU_BONUS))
@@ -104,6 +107,12 @@ MenuTalker::MenuTalker()
 			else if (infile.key == "font_who") font_who = infile.val;
 			// @ATTR font_dialog|predefined_string|Font style to use for the dialog text.
 			else if (infile.key == "font_dialog") font_dialog = infile.val;
+
+			// @ATTR topic_button|filename, int : Button image, Spacing|Topics are shown as buttons with this image instead of text only, with this space in between.
+			else if (infile.key == "topic_button") {
+				topic_button = Parse::popFirstString(infile.val);
+				topic_spacing = Parse::popFirstInt(infile.val);
+			}
 
 			// @ATTR topic_color_normal|color|The normal color for topic text.
 			else if (infile.key == "topic_color_normal") topic_color_normal = Parse::toRGB(infile.val);
@@ -231,10 +240,44 @@ void MenuTalker::logic() {
 		Rect lock_area = dialog_pos;
 		lock_area.x += window_area.x;
 		lock_area.y += window_area.y;
-		if (inpt->pressing[Input::MAIN1] && !inpt->lock[Input::MAIN1] && Utils::isWithinRect(lock_area, inpt->mouse)) {
+		if (isTextTapped(lock_area)) {
+			const bool last = closeButton->enabled;
+			nextDialog();
+			if (last)
+				setNPC(NULL);
+		}
+		else if (inpt->pressing[Input::MAIN1] && !inpt->lock[Input::MAIN1] && Utils::isWithinRect(lock_area, inpt->mouse)) {
 			inpt->lock[Input::MAIN1] = true;
+			text_touched = true;
 		}
 	}
+}
+
+/**
+ * On phones, a tap on what someone says is enough to go on
+ */
+bool MenuTalker::isTextTapped(const Rect& area) {
+	if (!text_touched || inpt->pressing[Input::MAIN1])
+		return false;
+
+	text_touched = false;
+	return settings->phone_layout && dialog_node != -1 && (advanceButton->enabled || closeButton->enabled) && !textbox->isDragged() && Utils::isWithinRect(area, inpt->mouse);
+}
+
+/**
+ * Portraits may be larger than the place for them
+ */
+void MenuTalker::renderPortrait(Sprite* sprite, const Rect& area) {
+	Rect dest(window_area.x + area.x, window_area.y + area.y, area.w, area.h);
+
+	if (settings->phone_layout) {
+		render_device->renderScaled(sprite, dest);
+		return;
+	}
+
+	sprite->setClip(0, 0, area.w, area.h);
+	sprite->setDestFromRect(dest);
+	render_device->render(sprite);
 }
 
 void MenuTalker::createActionBuffer() {
@@ -248,11 +291,14 @@ void MenuTalker::createActionBuffer() {
 	int button_y = 0;
 	for (size_t i = 0; i < actions.size(); ++i) {
 		actions[i].btn->pos.x = text_offset.x;
-		actions[i].btn->pos.y = button_y;
+		actions[i].btn->pos.y = button_y + topic_spacing;
 		actions[i].btn->refresh();
 
-		button_y += actions[i].btn->pos.h;
+		button_y += actions[i].btn->pos.h + topic_spacing;
 	}
+
+	if (topic_spacing > 0)
+		button_height += topic_spacing * static_cast<int>(actions.size());
 
 	label_name->setText(npc->name);
 	label_name->setFont(font_who);
@@ -300,6 +346,8 @@ void MenuTalker::createBuffer() {
 
 	// render dialog text to the scrollbox buffer
 	Point line_size = font->calcSizeWrapped(line,textbox->pos.w-(text_offset.x*2));
+	if (topic_spacing > 0)
+		button_height += topic_spacing * static_cast<int>(actions.size());
 	textbox->resize(textbox->pos.w, line_size.y + button_height);
 	font->setFont(font_dialog);
 	font->render(
@@ -316,10 +364,10 @@ void MenuTalker::createBuffer() {
 	int button_y = 0;
 	for (size_t i = 0; i < actions.size(); ++i) {
 		actions[i].btn->pos.x = text_offset.x;
-		actions[i].btn->pos.y = line_size.y + button_y;
+		actions[i].btn->pos.y = line_size.y + button_y + topic_spacing;
 		actions[i].btn->refresh();
 
-		button_y += actions[i].btn->pos.h;
+		button_y += actions[i].btn->pos.h + topic_spacing;
 	}
 
 	align();
@@ -365,46 +413,20 @@ void MenuTalker::render() {
 		int etype = npc->dialog[dialog_node][event_cursor].type;
 		if (etype == EventComponent::NPC_DIALOG_THEM) {
 			if (npc->npc_portrait) {
-				src.w = dest.w = portrait_he.w;
-				src.h = dest.h = portrait_he.h;
-				dest.x = offset_x + portrait_he.x;
-				dest.y = offset_y + portrait_he.y;
-
-				npc->npc_portrait->setClipFromRect(src);
-				npc->npc_portrait->setDestFromRect(dest);
-				render_device->render(npc->npc_portrait);
+				renderPortrait(npc->npc_portrait, portrait_he);
 			}
 		}
 		else if (etype == EventComponent::NPC_DIALOG_YOU) {
 			if (npc->hero_portrait) {
-				src.w = dest.w = portrait_you.w;
-				src.h = dest.h = portrait_you.h;
-				dest.x = offset_x + portrait_you.x;
-				dest.y = offset_y + portrait_you.y;
-				npc->hero_portrait->setClipFromRect(src);
-				npc->hero_portrait->setDestFromRect(dest);
-				render_device->render(npc->hero_portrait);
+				renderPortrait(npc->hero_portrait, portrait_you);
 			}
 			else if (portrait) {
-				src.w = dest.w = portrait_you.w;
-				src.h = dest.h = portrait_you.h;
-				dest.x = offset_x + portrait_you.x;
-				dest.y = offset_y + portrait_you.y;
-				portrait->setClipFromRect(src);
-				portrait->setDestFromRect(dest);
-				render_device->render(portrait);
+				renderPortrait(portrait, portrait_you);
 			}
 		}
 	}
 	else if (dialog_node == -1 && npc->npc_portrait) {
-		src.w = dest.w = portrait_he.w;
-		src.h = dest.h = portrait_he.h;
-		dest.x = offset_x + portrait_he.x;
-		dest.y = offset_y + portrait_he.y;
-
-		npc->npc_portrait->setClipFromRect(src);
-		npc->npc_portrait->setDestFromRect(dest);
-		render_device->render(npc->npc_portrait);
+		renderPortrait(npc->npc_portrait, portrait_he);
 	}
 
 	// name & dialog text
@@ -566,7 +588,7 @@ void MenuTalker::addAction(const std::string& label, int node_id, bool is_vendor
 
 	actions.push_back(Action());
 
-	actions.back().btn = new WidgetButton(WidgetButton::NO_FILE);
+	actions.back().btn = new WidgetButton(topic_button.empty() ? WidgetButton::NO_FILE : topic_button);
 	actions.back().btn->setLabel(label);
 	actions.back().btn->setTextFont(font_dialog);
 

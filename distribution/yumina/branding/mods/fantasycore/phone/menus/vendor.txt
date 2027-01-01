@@ -1,0 +1,17 @@
+pos=0,0,960,540
+background=images/menus/storage_generic.png
+align=center
+soundfx_open=soundfx/inventory/inventory_page.ogg
+soundfx_close=soundfx/inventory/inventory_book.ogg
+
+label_title=808,100,center,center
+close=864,14
+currency=680,40,left,center
+
+slots_area=16,14
+vendor_cols=10
+vendor_rows=8
+sort_stock_buy=type
+
+tabs_column=672,132,272
+switch_button=704,462,images/menus/buttons/button_side.png

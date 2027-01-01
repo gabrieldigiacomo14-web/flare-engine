@@ -92,6 +92,7 @@ public:
 	bool enabled;
 	bool has_action;
 	size_t max_visible_actions;
+	int action_spacing; // between actions that are visible together
 };
 
 #endif

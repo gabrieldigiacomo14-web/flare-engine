@@ -74,6 +74,7 @@ MenuLog::MenuLog() {
 
 	// Initialize the tab control.
 	tabControl = new WidgetTabControl();
+	tabControl->is_column = (tabs_column.w > 0);
 
 	// Store the amount of displayed log messages on each log, and the maximum.
 	tablist_log.resize(TYPE_COUNT);
@@ -99,7 +100,10 @@ MenuLog::MenuLog() {
 void MenuLog::align() {
 	Menu::align();
 
-	tabControl->setMainArea(window_area.x + tab_area.x, window_area.y + tab_area.y, tab_area.w);
+	if (tabs_column.w > 0)
+		tabControl->setColumn(window_area.x + tabs_column.x, window_area.y + tabs_column.y, tabs_column.w);
+	else
+		tabControl->setMainArea(window_area.x + tab_area.x, window_area.y + tab_area.y, tab_area.w);
 
 	closeButton->setPos(window_area.x, window_area.y);
 

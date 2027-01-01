@@ -32,6 +32,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "Menu.h"
 #include "MenuCharacter.h"
 #include "MessageEngine.h"
+#include "Settings.h"
 #include "SharedGameResources.h"
 #include "SharedResources.h"
 #include "SoundManager.h"
@@ -272,6 +273,12 @@ void MenuCharacter::align() {
 
 		// setup hotspot locations
 		cstat[i].setHover(window_area.x, window_area.y);
+		if (settings->phone_layout) {
+			Rect label_area = *cstat[i].label->getBounds();
+			int right = std::max(cstat[i].hover.x + cstat[i].hover.w, label_area.x + label_area.w);
+			cstat[i].hover.x = std::min(cstat[i].hover.x, label_area.x);
+			cstat[i].hover.w = right - cstat[i].hover.x;
+		}
 
 		// setup value labels
 		cstat[i].value->setPos(window_area.x, window_area.y);

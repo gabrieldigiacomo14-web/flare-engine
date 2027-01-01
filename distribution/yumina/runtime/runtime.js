@@ -218,6 +218,7 @@ const webHost = {
     prefetchTimer = setTimeout(prefetch, IDLE_PREFETCH_DELAY);
   },
   beginText(value, maxLength) { if (host.onTextInput) host.onTextInput(true, value, maxLength); },
+  windowOpen(on) { if (host.onWindow) host.onWindow(on); },
   setFullscreen(on) { if (host.onFullscreen) host.onFullscreen(on); },
   commit() {
     clearTimeout(saveTimer);

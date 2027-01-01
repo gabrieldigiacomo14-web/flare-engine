@@ -62,6 +62,9 @@ public:
 
 	void setupTab(unsigned index, const std::string& title, TabList* tl);
 	void setMainArea(int x, int y, int w);
+	void setColumn(int x, int y, int w);
+
+	bool is_column; // tabs are below each other, next to their content
 
 	int getActiveTab();
 	void setActiveTab(unsigned tab);

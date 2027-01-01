@@ -1,0 +1,16 @@
+pos=0,0,960,332
+align=bottom
+close=864,6
+advance=880,10
+dialogbox=0,0,960,332
+dialogtext=296,16,612,266
+portrait_he=20,38,256,256
+portrait_you=20,38,256,256
+text_offset=8,8
+topic_button=images/menus/buttons/button_topic.png,8
+font_who=font_bold
+font_dialog=font_regular
+topic_color_normal=128,171,255
+trade_color_normal=128,171,255
+topic_color_hover=255,244,128
+trade_color_hover=255,244,128

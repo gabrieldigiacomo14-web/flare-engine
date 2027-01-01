@@ -34,9 +34,15 @@ protected:
 	WidgetLabel label;
 
 	std::string title;
+	bool show_disabled; // the actions are not possible now
+
+	bool isTouchedOutside();
 
 public:
-	MenuConfirm();
+	static const std::string DEFAULT_FILE;
+	static const std::string ACTION_PICKER_FILE;
+
+	explicit MenuConfirm(const std::string& filename = DEFAULT_FILE);
 	~MenuConfirm();
 
 	void logic();
@@ -45,6 +51,7 @@ public:
 
 	void setTitle(const std::string& s);
 	void show();
+	void showDisabled();
 
 	WidgetHorizontalList *action_list;
 

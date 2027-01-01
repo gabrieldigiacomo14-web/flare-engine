@@ -448,7 +448,8 @@ void MenuActionBar::logic() {
 }
 
 bool MenuActionBar::isHidden() {
-	return inpt->usingTouchscreen() && !menu->menus_open;
+	// on phones, windows fill the screen
+	return inpt->usingTouchscreen() && (!menu->menus_open || settings->phone_layout);
 }
 
 void MenuActionBar::render() {
@@ -551,6 +552,49 @@ void MenuActionBar::drop(const Point& mouse, PowerID power_index, bool rearrangi
 			return;
 		}
 	}
+}
+
+/**
+ * Puts a power on the slot that was chosen on a touch screen. If it is on another one already, the two change places.
+ * Choosing the slot that it is on takes it off. Returns false if the slot can not be changed.
+ */
+bool MenuActionBar::assign(unsigned slot, PowerID power_index) {
+	if (slot >= slots_count || !slots[slot] || locked[slot] || prevent_changing[slot])
+		return false;
+	if (!powers->isValid(power_index) || powers->powers[power_index]->no_actionbar)
+		return false;
+
+	// the numbers of items change places as well, they are not counted again before the game goes on
+	const PowerID replaced = hotkeys[slot];
+	const int replaced_count = slot_item_count[slot];
+	int count = -1;
+	clearSlot(slot);
+	slots[slot]->setAmount(0, 0);
+	updated = true;
+
+	if (replaced == power_index)
+		return true;
+
+	for (unsigned i = 0; i < slots_count; i++) {
+		if (hotkeys[i] == power_index && !locked[i] && !prevent_changing[i]) {
+			count = slot_item_count[i];
+			clearSlot(i);
+			slots[i]->setAmount(0, 0);
+			if (powers->isValid(replaced)) {
+				hotkeys[i] = replaced;
+				slots[i]->setIcon(powers->powers[replaced]->icon, WidgetSlot::NO_OVERLAY);
+				setItemCount(i, replaced_count, false);
+			}
+			break;
+		}
+	}
+
+	// as in drop(), the icon can not wait for logic()
+	hotkeys[slot] = power_index;
+	slots[slot]->setIcon(powers->powers[power_index]->icon, WidgetSlot::NO_OVERLAY);
+	setItemCount(slot, count, false);
+
+	return true;
 }
 
 /**

@@ -1,0 +1,14 @@
+# Settings and the pause menu. The buttons are for the settings of the title screen only, below the tabs.
+
+tabs_column=736,14,208
+button_ok=360,122,center
+button_defaults=360,180,center
+button_cancel=360,238,center
+
+frame_offset=12,16
+background_offset=0,0
+listbox_scrollbar_offset=0
+
+scrollpane=0,0,684,506
+scrollpane_padding=12,64
+scrollpane_separator_color=100,92,82

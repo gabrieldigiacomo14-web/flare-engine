@@ -50,6 +50,7 @@ MenuVendor::MenuVendor()
 	: Menu()
 	, closeButton(new WidgetButton(WidgetButton::CLOSE_FILE))
 	, tabControl(new WidgetTabControl())
+	, show_currency(false)
 	, slots_cols(1)
 	, slots_rows(1)
 	, activetab(ItemManager::VENDOR_BUY)
@@ -95,6 +96,11 @@ MenuVendor::MenuVendor()
 			else if (infile.key == "label_title") {
 				label_vendor.setFromLabelInfo(Parse::popLabelInfo(infile.val));
 			}
+			// @ATTR currency|label|Position of the label that displays how much currency the player carries. Hidden by default.
+			else if (infile.key == "currency") {
+				label_currency.setFromLabelInfo(Parse::popLabelInfo(infile.val));
+				show_currency = true;
+			}
 			// @ATTR sort_stock_buy|["none", "type", "quality", "level", "price", "id"]|Sorts all vendors' "Buy" stock by the given metric.
 			else if (infile.key == "sort_stock_buy") {
 				if (infile.val == "none")
@@ -137,6 +143,7 @@ MenuVendor::MenuVendor()
 	}
 
 	label_vendor.setColor(font->getColor(FontEngine::COLOR_MENU_NORMAL));
+	label_currency.setColor(font->getColor(FontEngine::COLOR_MENU_NORMAL));
 
 	VENDOR_SLOTS = slots_cols * slots_rows;
 	slots_area.w = slots_cols * eset->resolutions.icon_size;
@@ -170,12 +177,16 @@ void MenuVendor::align() {
 	Menu::align();
 
 	label_vendor.setPos(window_area.x, window_area.y);
+	label_currency.setPos(window_area.x, window_area.y);
 
 	Rect tabs_area = slots_area;
 	tabs_area.x += window_area.x;
 	tabs_area.y += window_area.y;
 
-	tabControl->setMainArea(tabs_area.x, tabs_area.y - tabControl->getTabHeight(), tabs_area.w);
+	if (tabs_column.w > 0)
+		tabControl->setColumn(window_area.x + tabs_column.x, window_area.y + tabs_column.y, tabs_column.w);
+	else
+		tabControl->setMainArea(tabs_area.x, tabs_area.y - tabControl->getTabHeight(), tabs_area.w);
 
 	closeButton->setPos(window_area.x, window_area.y);
 
@@ -249,6 +260,10 @@ void MenuVendor::render() {
 
 	// text overlay
 	label_vendor.render();
+	if (show_currency) {
+		label_currency.setText(msg->getv("%d %s", pc->stats.currency, eset->loot.currency.c_str()));
+		label_currency.render();
+	}
 
 	// render tabs
 	tabControl->render();
@@ -272,6 +287,10 @@ ItemStack MenuVendor::click(const Point& position) {
 		}
 	}
 	return stack;
+}
+
+ItemStack MenuVendor::getItemStackAtPos(const Point& position) {
+	return stock[activetab].getItemStackAtPos(position);
 }
 
 /**
@@ -343,7 +362,18 @@ void MenuVendor::setNPC(NPC* _npc) {
 		return;
 	}
 
-	label_vendor.setText(msg->get("Vendor") + " - " + npc->name);
+	if (settings->phone_layout) {
+		// there is not much room, so the profession is left out if necessary
+		const int max_width = tabs_column.w;
+		std::string name = npc->name;
+		font->setFont("font_regular");
+		if (font->calcSize(name).x > max_width)
+			name = name.substr(0, name.find(", "));
+		label_vendor.setText(font->trimTextToWidth(name, max_width, FontEngine::USE_ELLIPSIS, 0));
+	}
+	else {
+		label_vendor.setText(msg->get("Vendor") + " - " + npc->name);
+	}
 
 	buyback_stock[npc->filename].init(NPC::VENDOR_MAX_STOCK);
 

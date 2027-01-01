@@ -64,6 +64,7 @@ private:
 	std::vector<ListBoxItem> items;
 	std::vector<Rect> rows;
 	WidgetScrollBar *scrollbar;
+	int drag_rest; // less than one row
 
 	SoundID sound_activate;
 

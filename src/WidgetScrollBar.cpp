@@ -25,6 +25,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "EngineSettings.h"
 #include "InputState.h"
 #include "RenderDevice.h"
+#include "Settings.h"
 #include "SharedResources.h"
 #include "SoundManager.h"
 #include "WidgetScrollBar.h"
@@ -45,6 +46,8 @@ WidgetScrollBar::WidgetScrollBar(const std::string& _fileName)
 	, pressed_down(false)
 	, pressed_knob(false)
 	, sound_activate(0)
+	, content_state(CONTENT_FREE)
+	, content_touch()
 {
 
 	Image *graphics = NULL;
@@ -66,6 +69,41 @@ WidgetScrollBar::WidgetScrollBar(const std::string& _fileName)
 
 	if (!eset->widgets.sound_activate.empty())
 		sound_activate = snd->load(eset->widgets.sound_activate, "Widget activate");
+}
+
+/**
+ * On phones, one can also drag the content itself. To be called once per frame.
+ * Returns by how much the content moves up now.
+ */
+int WidgetScrollBar::dragContent(const Rect& area, const Point& mouse) {
+	if (!settings->phone_layout)
+		return 0;
+
+	if (!inpt->pressing[Input::MAIN1]) {
+		content_state = (content_state == CONTENT_DRAGGED) ? CONTENT_RELEASED : CONTENT_FREE;
+		return 0;
+	}
+
+	if (content_state == CONTENT_FREE || content_state == CONTENT_RELEASED) {
+		content_state = Utils::isWithinRect(area, mouse) ? CONTENT_TOUCHED : CONTENT_IGNORED;
+		content_touch = mouse;
+	}
+	else if (content_state == CONTENT_TOUCHED) {
+		const int distance = eset->resolutions.icon_size / 4;
+		const int x = abs(mouse.x - content_touch.x);
+		const int y = abs(mouse.y - content_touch.y);
+		if (y > distance && y >= x)
+			content_state = CONTENT_DRAGGED;
+		else if (x > distance)
+			content_state = CONTENT_IGNORED;
+	}
+
+	if (content_state != CONTENT_DRAGGED)
+		return 0;
+
+	const int amount = content_touch.y - mouse.y;
+	content_touch = mouse;
+	return amount;
 }
 
 int WidgetScrollBar::checkClick() {

@@ -1,0 +1,27 @@
+# The first two values are x,y positions. Some items have two more values, width and height.
+
+portrait_label=232,12,center,top
+portrait=128,44,208,208
+button_prev=40,128
+button_next=368,128
+
+name_label=232,262,center,top
+name_input=72,294
+
+button_randomize=40,354
+random_option=true
+random_class=true
+button_permadeath=72,414
+permadeath_label=140,440,left,center
+
+classlist_label=712,12,center,top
+class_list=484,44
+show_classlist=true
+classlist_height=3
+class_tip=484,212
+show_class_tip=true
+
+button_exit=230,234,center
+button_create=-230,234,center
+
+show_frame_background=false

@@ -1,0 +1,9 @@
+pos=0,0,960,540
+align=center
+soundfx_open=soundfx/inventory/inventory_page.ogg
+soundfx_close=soundfx/inventory/inventory_book.ogg
+
+label_title=800,40,center,center
+close=864,14
+tab_area=20,18,664,502
+tabs_column=736,86,208

@@ -23,6 +23,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "FontEngine.h"
 #include "InputState.h"
 #include "MenuConfirm.h"
+#include "Settings.h"
 #include "SharedResources.h"
 #include "UtilsParsing.h"
 #include "WidgetButton.h"
@@ -30,10 +31,17 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 
 #include <string>
 
-MenuConfirm::MenuConfirm()
+const std::string MenuConfirm::DEFAULT_FILE = "menus/confirm.txt";
+const std::string MenuConfirm::ACTION_PICKER_FILE = "menus/action_picker.txt";
+
+/**
+ * Mods may have a separate file for the actions of items and powers, which otherwise look like the other questions.
+ */
+MenuConfirm::MenuConfirm(const std::string& filename)
 	: Menu()
 	, button_close(new WidgetButton(WidgetButton::CLOSE_FILE))
 	, action_list(new WidgetHorizontalList())
+	, show_disabled(false)
 	, clicked_confirm(false)
 	, clicked_cancel(false)
 {
@@ -45,7 +53,7 @@ MenuConfirm::MenuConfirm()
 	// Load config settings
 	FileParser infile;
 	// @CLASS MenuConfirm|Description of menus/confirm.txt
-	if(infile.open("menus/confirm.txt", FileParser::MOD_FILE, FileParser::ERROR_NORMAL)) {
+	if ((filename != DEFAULT_FILE && infile.open(filename, FileParser::MOD_FILE, FileParser::ERROR_NONE)) || infile.open(DEFAULT_FILE, FileParser::MOD_FILE, FileParser::ERROR_NORMAL)) {
 		while(infile.next()) {
 			if (parseMenuKey(infile.key, infile.val)) {
 				// default positions based on window_area
@@ -78,6 +86,11 @@ MenuConfirm::MenuConfirm()
 				Point pos = Parse::toPoint(infile.val);
 				action_list->setBasePos(pos.x, pos.y, Utils::ALIGN_TOPLEFT);
 			}
+			else if (infile.key == "visible_actions") {
+				// @ATTR visible_actions|int, int : Count, Spacing|Up to this many actions are shown as buttons below each other, with this space in between. If there are more, only one is shown and the others can be selected with arrows.
+				action_list->max_visible_actions = std::max(1, Parse::popFirstInt(infile.val));
+				action_list->action_spacing = Parse::popFirstInt(infile.val);
+			}
 		}
 		infile.close();
 	}
@@ -103,7 +116,7 @@ void MenuConfirm::align() {
 }
 
 void MenuConfirm::logic() {
-	if (visible && action_list->enabled) {
+	if (visible && (action_list->enabled || show_disabled)) {
 		tablist.logic();
 
 		if (!inpt->usingMouse() && tablist.getCurrent() == -1) {
@@ -118,7 +131,7 @@ void MenuConfirm::logic() {
 		if (action_list->checkClick() && action_list->checkAction()) {
 			clicked_confirm = true;
 		}
-		else if (button_close->checkClick() || (inpt->pressing[Input::CANCEL] && !inpt->lock[Input::CANCEL])) {
+		else if (button_close->checkClick() || (inpt->pressing[Input::CANCEL] && !inpt->lock[Input::CANCEL]) || isTouchedOutside()) {
 			if (inpt->pressing[Input::CANCEL])
 				inpt->lock[Input::CANCEL] = true;
 
@@ -127,6 +140,17 @@ void MenuConfirm::logic() {
 			clicked_cancel = true;
 		}
 	}
+}
+
+/**
+ * On phones, touching anything else closes the question.
+ */
+bool MenuConfirm::isTouchedOutside() {
+	if (!settings->phone_layout || !inpt->pressing[Input::MAIN1] || inpt->lock[Input::MAIN1] || Utils::isWithinRect(window_area, inpt->mouse))
+		return false;
+
+	inpt->lock[Input::MAIN1] = true;
+	return true;
 }
 
 void MenuConfirm::render() {
@@ -154,6 +178,17 @@ void MenuConfirm::show() {
 	clicked_cancel = false;
 	action_list->select(0);
 	action_list->enabled = true;
+	show_disabled = false;
+	align();
+}
+
+/**
+ * For actions that the player should know of, but which are not possible now
+ */
+void MenuConfirm::showDisabled() {
+	show();
+	action_list->enabled = false;
+	show_disabled = true;
 	align();
 }
 

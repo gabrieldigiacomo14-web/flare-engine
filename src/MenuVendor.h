@@ -42,6 +42,8 @@ private:
 	WidgetButton *closeButton;
 	WidgetTabControl *tabControl;
 	WidgetLabel label_vendor;
+	WidgetLabel label_currency;
+	bool show_currency;
 
 	unsigned VENDOR_SLOTS;
 
@@ -68,6 +70,7 @@ public:
 	}
 	void render();
 	ItemStack click(const Point& position);
+	ItemStack getItemStackAtPos(const Point& position);
 	void itemReturn(ItemStack stack);
 	void add(ItemStack stack);
 	void renderTooltips(const Point& position);

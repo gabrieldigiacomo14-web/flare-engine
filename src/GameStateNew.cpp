@@ -43,6 +43,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "SharedResources.h"
 #include "Utils.h"
 #include "UtilsParsing.h"
+#include "WebHost.h"
 #include "WidgetButton.h"
 #include "WidgetCheckBox.h"
 #include "WidgetInput.h"
@@ -51,7 +52,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "WidgetTooltip.h"
 
 GameStateNew::GameStateNew()
-	: GameState()
+	: GameState(true)
 	, current_option(0)
 	, portrait_image(NULL)
 	, portrait_border(NULL)
@@ -267,6 +268,9 @@ GameStateNew::GameStateNew()
 			class_tip_data.addText(getClassTooltip(class_index));
 		}
 	}
+
+	if (settings->phone_layout)
+		WebHost::setWindowOpen(true);
 
 	loadGraphics();
 	loadOptions("hero_options.txt");
@@ -571,7 +575,11 @@ void GameStateNew::render() {
 	dest.x = portrait_pos.x + (settings->view_w - eset->resolutions.frame_w)/2;
 	dest.y = portrait_pos.y + (settings->view_h - eset->resolutions.frame_h)/2;
 
-	if (portrait_image) {
+	if (portrait_image && settings->phone_layout) {
+		render_device->renderScaled(portrait_image, dest);
+		render_device->renderScaled(portrait_border, dest);
+	}
+	else if (portrait_image) {
 		portrait_image->setClipFromRect(src);
 		portrait_image->setDestFromRect(dest);
 		render_device->render(portrait_image);
@@ -612,6 +620,8 @@ std::string GameStateNew::getClassTooltip(int index) {
 }
 
 GameStateNew::~GameStateNew() {
+	WebHost::setWindowOpen(false);
+
 	if (portrait_image)
 		delete portrait_image;
 

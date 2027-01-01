@@ -21,6 +21,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "CommonIncludes.h"
 #include "Menu.h"
 #include "Utils.h"
+#include "WidgetLabel.h"
 
 /**
  * What a touch screen shows instead of the action bar while the hero can move: round buttons for the powers on it, and
@@ -62,6 +63,11 @@ private:
 
 	float prev_touch_scale;
 
+	PowerID choosing_power; // for which a slot is to be chosen now
+	int choosing_timer;     // frames that the chosen one is still shown
+	WidgetLabel label_choose;
+	WidgetLabel label_hint;
+
 public:
 	static const int MENU_OPTIONS = -2;
 
@@ -84,6 +90,12 @@ public:
 	void slotUsed(unsigned slot);
 
 	bool takeMenuTap(int index);
+
+	// shows nothing but the buttons for all slots, until one is chosen for this power
+	void chooseSlot(PowerID power);
+	bool isChoosing() {
+		return choosing_power != 0;
+	}
 };
 
 #endif

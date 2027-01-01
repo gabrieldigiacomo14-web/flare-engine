@@ -399,12 +399,13 @@ void RenderDevice::windowResizeInternal() {
 
 		// Icons, and with them most buttons, get the size of a fingertip. The result is as high as the menus for phones need it, at least.
 		float view_h = static_cast<float>(settings->screen_h) * static_cast<float>(eset->resolutions.icon_size) / FINGER_SIZE;
-		settings->view_h = static_cast<unsigned short>(std::min(std::max(view_h, static_cast<float>(PHONE_MIN_VIEW_H)), static_cast<float>(PHONE_MIN_VIEW_W)));
+		settings->view_h = static_cast<unsigned short>(std::min(std::max(view_h, static_cast<float>(std::max(static_cast<int>(PHONE_MIN_VIEW_H), phone_min_size.y))), static_cast<float>(PHONE_MIN_VIEW_W)));
 		settings->view_h_half = settings->view_h / 2;
 		settings->view_scaling = static_cast<float>(settings->view_h) / static_cast<float>(settings->screen_h);
 		settings->view_w = static_cast<unsigned short>(static_cast<float>(settings->screen_w) * settings->view_scaling);
-		if (settings->view_w < PHONE_MIN_VIEW_W) {
-			settings->view_w = PHONE_MIN_VIEW_W;
+		const int min_view_w = std::max(static_cast<int>(PHONE_MIN_VIEW_W), phone_min_size.x);
+		if (settings->view_w < min_view_w) {
+			settings->view_w = static_cast<unsigned short>(min_view_w);
 			settings->view_scaling = static_cast<float>(settings->view_w) / static_cast<float>(settings->screen_w);
 		}
 	}
@@ -454,11 +455,18 @@ void RenderDevice::renderScaled(Sprite* sprite, const Rect& dest) {
 	setDrawScale(1.f, Point(), Point());
 }
 
-void RenderDevice::setPhoneView(bool enable) {
-	if (settings->phone_view == enable)
+/**
+ * Chooses how much there is room for on the screen of a phone.
+ *
+ * @param enable False for a screen that has no version for phones. It gets as much room as on a computer.
+ * @param min_size If something larger than the usual windows has to fit
+ */
+void RenderDevice::setPhoneView(bool enable, const Point& min_size) {
+	if (settings->phone_view == enable && phone_min_size.x == min_size.x && phone_min_size.y == min_size.y)
 		return;
 
 	settings->phone_view = enable;
+	phone_min_size = min_size;
 	if (!settings->phone_layout)
 		return;
 

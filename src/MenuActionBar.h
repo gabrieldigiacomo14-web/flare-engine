@@ -97,6 +97,7 @@ public:
 	bool doesRepeat(PowerID id);
 	void checkMenu(bool &menu_c, bool &menu_i, bool &menu_p, bool &menu_l);
 	void drop(const Point& mouse, PowerID power_index, bool rearranging);
+	bool assign(unsigned slot, PowerID power_index);
 	void actionReturn(PowerID power_index);
 	void remove(const Point& mouse);
 	void set(std::vector<PowerID> power_id, bool skip_empty);
