@@ -52,7 +52,7 @@ export function Menu({ page, go, close, actions, muted, note, licences, touch })
         </> : <button className="fl-back" onClick={() => go("menu")}>Back</button>}
         {page === "keys" && (
           <div className="fl-scroll">
-            {touch && <p>Move: put a thumb anywhere on the left half of the picture and drag. Right circles: main and second attack. Tap anything else to use it.</p>}
+            {touch && <p>Move: drag the gold circle in the ring at the lower left. Right circles: main and second attack. Tap anything else to use it.</p>}
             <table><tbody>{KEYS.map((row) => <tr key={row[0]}><th>{row[0]}</th><td>{row[1]}</td></tr>)}</tbody></table>
             <p>These are the defaults. Change them in the game under Configuration, Keybindings.</p>
           </div>

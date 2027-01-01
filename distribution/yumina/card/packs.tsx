@@ -6,7 +6,7 @@ export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
    The variable FILES lists the files: { name: "@asset:id" }. Yumina downloads every file that is named in a card's code
    as soon as the card opens, and this game must only download what the player's map needs. A chat keeps the values it
    was started with, so a new list gets a new id: then older chats get the new files as well. */
-var FILES = "game-files-2";
+var FILES = "game-files-3";
 export function packLoader(getApi) {
   var loads = {}, free = 3, queue = [];
   async function turn(work) {

@@ -62,7 +62,7 @@ The first visit asks how to open the world: add `{"wait":5000},{"clickhost":"Win
 
 What the world needs besides the card's files (`schema()` in `yumina.mjs`):
 
-- The variable `game-files-2`: `type: "json"`, `aiAccess: "none"`, and as its default value the uploaded files by pack name,
+- The variable `game-files-3`: `type: "json"`, `aiAccess: "none"`, and as its default value the uploaded files by pack name,
   `{"engine": "@asset:…", "base": "@asset:…", …}`. They are not in the code because Yumina downloads every file named there
   as soon as the page opens. A chat keeps the list it was started with, so give a changed list a new id, here and in
   `card/packs.tsx`.

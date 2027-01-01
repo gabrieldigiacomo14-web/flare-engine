@@ -457,12 +457,8 @@ void SDLInputState::handle() {
 			case SDL_FINGERUP:
 				if (stick_held && event.tfinger.fingerId == stick_finger) {
 					stick_held = false;
-					if (menu && menu->touch_controls->releaseStick() && touch_fingers.empty()) {
-						// the finger did not steer, so it was a tap on something in the world
-						mouse = touchPosition(event.tfinger);
-						pressing[Input::MAIN1] = true;
-						un_press[Input::MAIN1] = true;
-					}
+					if (menu)
+						menu->touch_controls->releaseStick();
 				}
 				else if (settings->touchscreen) {
 					// MAIN1 might have been set to un-press from a SDL_MOUSEBUTTONUP event

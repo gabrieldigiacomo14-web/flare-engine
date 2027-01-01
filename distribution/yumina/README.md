@@ -24,9 +24,9 @@ re-created: they are the same code and the same files as the desktop game.
 - Changing the language or the mods can restart the engine, because other fonts have to be downloaded.
 - **Name**: the title screen has its own logo (`branding/`, drawn by `branding/render.mjs`). `tools/pack_assets.py` adds the
   files in `branding/mods` to the mods of the same name. To change the name, edit `branding/logo.svg` and `card/screens.tsx`.
-- **Touch controls** are switched on for phones, as in the Android version, but the movement stick floats: it appears
-  where a thumb touches the left half of the screen and goes away with it. A touch there that does not move is a tap, so
-  people and items can still be tapped. Steering and attacking work at the same time, with two fingers.
+- **Touch controls** are switched on for phones, as in the Android version, but the movement stick is drawn: a ring that
+  stays in the lower left corner, and a knob in it that follows the thumb. A touch that starts on the ring or close to it
+  steers until it is lifted, also beyond the ring. Steering and attacking work at the same time, with two fingers.
 
 ## Build
 
