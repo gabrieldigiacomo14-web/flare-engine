@@ -32,7 +32,7 @@ MenuTouchControls::MenuTouchControls()
 	, round_button(loadPicture("images/menus/touch_button.png"))
 	, menu_button(loadPicture("images/menus/touch_menu.png"))
 	, menu_icons(loadPicture("images/menus/actionbar_trim.png"))
-	, options_icon(loadPicture("images/menus/buttons/button_config.png"))
+	, options_icon(loadPicture("images/menus/touch_options.png"))
 	, prev_touch_scale(settings->touch_scale)
 {
 	visible = false;
@@ -266,15 +266,7 @@ void MenuTouchControls::render() {
 
 		if (button.menu == MENU_OPTIONS) {
 			renderPicture(menu_button, button);
-			if (options_icon) {
-				// the gear, without the frame of this small button
-				const int w = options_icon->getGraphicsWidth() - 16;
-				const int h = options_icon->getGraphicsHeight() / 4 - 8;
-				options_icon->setClip(8, 4, w, h);
-				options_icon->setDest(0, 0);
-				render_device->setDrawScale(static_cast<float>(button.radius * 2 - 12) / static_cast<float>(w), Point(w / 2, h / 2), button.center);
-				render_device->render(options_icon);
-			}
+			renderPicture(options_icon, button);
 			continue;
 		}
 
@@ -299,7 +291,17 @@ void MenuTouchControls::render() {
 			slot->show_disabled_overlay = true;
 			slot->highlight = (menu->act->twostep_slot == button.slot); // the next touch chooses the place for this power
 		}
+		slot->show_amount = false;
 		slot->render();
+		slot->show_amount = true;
+
+		// how many potions are left, large enough to read and not hidden by the shade of a button that can not be used now
+		if (button.slot != -1) {
+			const Rect* amount = slot->getAmountBounds();
+			const float radius = static_cast<float>(button.radius);
+			render_device->setDrawScale(1.3f, Point(amount->x + amount->w / 2, amount->y + amount->h / 2), Point(button.center.x + static_cast<int>(radius * 0.62f), button.center.y + static_cast<int>(radius * 0.62f)));
+			slot->renderAmount();
+		}
 	}
 
 	render_device->setDrawScale(1.f, Point(), Point());

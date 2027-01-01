@@ -644,6 +644,7 @@ PACKS = [
           "logo logo_unskied touch_* config confirm_bg modal_window tooltips input tab_active tab_inactive portrait_border "
           "game_slots game_slot_select frame_background credits_fantasycore movement_type* dev_console "
           "slot_selected slot_empty disabled attention_glow powers_unlock".split()),
+        "phone/images/menus/*",
         "soundfx/widget_activate.ogg"]),
     ("common", "play-time menus, powers, loot, people, books, cutscene pictures, weather", [
         "images/menus/*", "images/powers/*", "images/loot/*", "images/npcs/*", "images/books/*",

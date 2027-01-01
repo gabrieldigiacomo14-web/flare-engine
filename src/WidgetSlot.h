@@ -81,6 +81,8 @@ public:
 	void setAmount(int _amount, int _max_amount);
 	void setHotkey(int key);
 	void render();
+	void renderAmount();
+	const Rect* getAmountBounds();
 
 	bool enabled;
 	bool continuous;	// allow holding key to keep slot activated
@@ -91,6 +93,7 @@ public:
 	bool highlight;
 
 	bool show_disabled_overlay;
+	bool show_amount;
 	bool show_colorblind_highlight;
 };
 

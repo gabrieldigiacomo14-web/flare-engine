@@ -24,9 +24,14 @@ re-created: they are the same code and the same files as the desktop game.
 - Changing the language or the mods can restart the engine, because other fonts have to be downloaded.
 - **Name**: the title screen has its own logo (`branding/`, drawn by `branding/render.mjs`). `tools/pack_assets.py` adds the
   files in `branding/mods` to the mods of the same name. To change the name, edit `branding/logo.svg` and `card/screens.tsx`.
-- **Touch controls** are switched on for phones, as in the Android version, but the movement stick is drawn: a ring that
-  stays in the lower left corner, and a knob in it that follows the thumb. A touch that starts on the ring or close to it
-  steers until it is lifted, also beyond the ring. Steering and attacking work at the same time, with two fingers.
+- **Touch controls** are switched on for phones, as in the Android version, but work in another way. The hero goes to the
+  place that is touched, or follows the finger, as with the mouse movement of the computer version. Round buttons at the
+  lower right use the powers of the action bar on the nearest enemy, and walk up to it first if the power needs that
+  (`src/MenuTouchControls.cpp`, `Avatar::getTouchFoe()` and `Avatar::approach()`).
+- **Phones have menus of their own**, as those of a big screen would be too small to read and to touch. A file in
+  `phone/menus/` or `phone/images/menus/` of a mod replaces the one without `phone/` there (`ModManager::phoneVersion()`).
+  They are in `branding/mods/`; `branding/phone_pictures.py` makes the pictures from those of the game. Such a screen is 540
+  units high instead of 960, and 64 of them are as wide as a fingertip.
 
 ## Build
 

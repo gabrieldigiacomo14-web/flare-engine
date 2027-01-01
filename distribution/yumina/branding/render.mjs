@@ -10,6 +10,7 @@ for (const [name, width, height, scale, out] of [
   ["logo", 512, 256, 1, path.join(here, "mods/empyrean_campaign/images/menus/logo_unskied.png")],
   ["touch_button", 256, 256, 1, path.join(engine, "mods/default/images/menus/touch_button.png")],
   ["touch_menu", 160, 160, 1, path.join(engine, "mods/default/images/menus/touch_menu.png")],
+  ["touch_options", 160, 160, 1, path.join(engine, "mods/default/images/menus/touch_options.png")],
   ["touch_mark", 128, 64, 1, path.join(engine, "mods/default/images/menus/touch_mark.png")],
   ...(process.argv[2] ? [["logo", 512, 256, 4, process.argv[2]]] : []),        // a large logo, for cover pictures
 ]) {

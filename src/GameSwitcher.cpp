@@ -186,7 +186,8 @@ void GameSwitcher::refreshBackgroundFrame() {
 		Rect dest;
 		dest.w = background_frame->getGraphics()->getWidth();
 		dest.h = background_frame->getGraphics()->getHeight();
-		Utils::alignToScreenEdge(Utils::ALIGN_FRAME_TOPLEFT, &dest);
+		// the one for phones is large enough for the widest screen
+		Utils::alignToScreenEdge(settings->phone_view ? Utils::ALIGN_CENTER : Utils::ALIGN_FRAME_TOPLEFT, &dest);
 		background_frame->setDestFromRect(dest);
 	}
 }

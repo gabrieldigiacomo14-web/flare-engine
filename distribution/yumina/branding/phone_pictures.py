@@ -96,3 +96,6 @@ for i in range(4):
     new.paste(old.crop((0, i * 288, 864, (i + 1) * 288)).resize((slot_w, slot_h), Image.LANCZOS), (0, i * slot_h))
 save(new, "game_slots")
 save(frame(load("game_slot_select"), slot_w, slot_h, (24, 24, 24, 24)), "game_slot_select")
+
+# behind the menus that fill the screen
+save(frame(load("frame_background"), 1440, 560, (24, 24, 24, 24)), "frame_background")

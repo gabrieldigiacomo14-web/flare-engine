@@ -52,7 +52,7 @@ export function Menu({ page, go, close, actions, muted, note, licences, touch })
         </> : <button className="fl-back" onClick={() => go("menu")}>Back</button>}
         {page === "keys" && (
           <div className="fl-scroll">
-            {touch && <p>Move: drag the gold circle in the ring at the lower left. Right circles: main and second attack. Tap anything else to use it.</p>}
+            {touch && <p>Touch the ground to go there, or keep your finger down and the hero follows it. Touch people, things and doors to use them. The round buttons attack the nearest enemy and drink potions. Keep one down to repeat.</p>}
             <table><tbody>{KEYS.map((row) => <tr key={row[0]}><th>{row[0]}</th><td>{row[1]}</td></tr>)}</tbody></table>
             <p>These are the defaults. Change them in the game under Configuration, Keybindings.</p>
           </div>
@@ -61,7 +61,7 @@ export function Menu({ page, go, close, actions, muted, note, licences, touch })
           <div className="fl-scroll">
             <p>Unskied is another name for Flare: Empyrean Campaign by the Flare team, who made the game and did not make or
               approve this version. The engine is free software under the GNU GPL, version 3 or later; the art, sound and story are
-              under CC-BY-SA 3.0. Changed here: the name, the logo, the movement stick, and what the engine needs to run in a browser.</p>
+              under CC-BY-SA 3.0. Changed here: the name, the logo, the touch controls and the menus on phones, and what the engine needs to run in a browser.</p>
             {SOURCES.map((url) => <button key={url} className="fl-link" onClick={() => actions.copy(url)}>{url}</button>)}
             <button className="fl-link" onClick={actions.patch}>Save the changes made to the engine (text file)</button>
             <pre>{licences}</pre>

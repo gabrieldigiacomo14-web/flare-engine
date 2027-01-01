@@ -54,6 +54,7 @@ WidgetSlot::WidgetSlot(int _icon_id, int highlight_type)
 	, cooldown(1)
 	, highlight(false)
 	, show_disabled_overlay(true)
+	, show_amount(true)
 	, show_colorblind_highlight(false)
 {
 	label_amount.setFromLabelInfo(eset->widgets.slot_quantity_label);
@@ -254,6 +255,18 @@ void WidgetSlot::setHotkey(int key) {
 	}
 }
 
+void WidgetSlot::renderAmount() {
+	if (amount > 1 || max_amount > 1) {
+		if (label_amount_bg)
+			render_device->render(label_amount_bg);
+		label_amount.render();
+	}
+}
+
+const Rect* WidgetSlot::getAmountBounds() {
+	return label_amount.getBounds();
+}
+
 void WidgetSlot::render() {
 	if (!visible) return;
 
@@ -269,15 +282,12 @@ void WidgetSlot::render() {
 			icons->render();
 		}
 
-		if (amount > 1 || max_amount > 1) {
-			if (label_amount_bg)
-				render_device->render(label_amount_bg);
-			label_amount.render();
-		}
+		if (show_amount)
+			renderAmount();
 	}
 
-	// hotkey hint
-	if (hotkey != -1) {
+	// hotkey hint. There are no keys on a touch screen.
+	if (hotkey != -1 && !inpt->usingTouchscreen()) {
 		// reload the hotkey label if keybindings have changed
 		if (inpt->refresh_hotkeys)
 			setHotkey(hotkey);
