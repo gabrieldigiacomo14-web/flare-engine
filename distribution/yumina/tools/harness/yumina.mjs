@@ -24,7 +24,7 @@ function schema(files, ids) {
     version: "21.0.0", name: "Flare: Empyrean Campaign", description: "", author: "", entries: [], rules: [], components: [], audioTracks: [], customUI: [],
     variables: [
       { id: "flare-saves", name: "Saved games", type: "json", defaultValue: {}, persist: "player", aiAccess: "none" },
-      { id: "flare-packs", name: "Game files", type: "json", defaultValue: packTable(ids), aiAccess: "none" },
+      { id: "game-files-2", name: "Game files", type: "json", defaultValue: packTable(ids), aiAccess: "none" },
     ],
     rootComponent: { id: "flare", name: "Flare", entryFile: "index.tsx", files, updatedAt: new Date().toISOString() },
     settings: { maxTokens: 12000, maxContext: 200000, temperature: 1, playerName: "User" },

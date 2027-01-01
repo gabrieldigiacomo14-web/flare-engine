@@ -87,7 +87,7 @@ export function cardFiles() {
   return files;
 }
 
-/** The value of the "flare-packs" variable: ids = { packName: assetId }. */
+/** The value of the variable that lists the files: ids = { packName: assetId }. */
 export const packTable = (ids) => Object.fromEntries(Object.entries(ids).map(([name, id]) => [name, "@asset:" + id]));
 
 /** Yumina's own compiler (Sucrase plus its bundler), from its built packages/shared. */

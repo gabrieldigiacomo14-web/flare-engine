@@ -3,8 +3,10 @@ export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /* Returns load(name): three downloads at a time, one per name. Yumina gives up waiting after 30 seconds while the
    browser goes on downloading into its cache, so "timed out" is asked again many times, other failures twice.
-   The "flare-packs" variable lists the files: { name: "@asset:id" }. Yumina downloads every file that is named in a
-   card's code as soon as the card opens, and this game must only download what the player's map needs. */
+   The variable FILES lists the files: { name: "@asset:id" }. Yumina downloads every file that is named in a card's code
+   as soon as the card opens, and this game must only download what the player's map needs. A chat keeps the values it
+   was started with, so a new list gets a new id: then older chats get the new files as well. */
+var FILES = "game-files-2";
 export function packLoader(getApi) {
   var loads = {}, free = 3, queue = [];
   async function turn(work) {
@@ -12,7 +14,7 @@ export function packLoader(getApi) {
     try { return await work(); } finally { if (queue.length) queue.shift()(); else free++; }
   }
   async function download(name) {
-    var file = (getApi().variables["flare-packs"] || {})[name];
+    var file = (getApi().variables[FILES] || {})[name];
     var tries = 3, patience = 20, answer = { error: "not part of this card" };
     while (file && tries && patience) {
       answer = await turn(() => getApi().fetchAsset(file)).catch((e) => ({ error: String(e) }));

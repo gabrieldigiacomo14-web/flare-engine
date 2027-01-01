@@ -96,7 +96,7 @@ addEventListener("message", async (e) => {
   const { id, method, args } = e.data.harness;
   if (method === "ready") {
     const card = await (await fetch("/card.json" + location.search)).json();
-    variables = { ...variables, "flare-packs": card.packs };
+    variables = { ...variables, "game-files-2": card.packs };
     if (card.error) console.error("The card does not compile:", card.error);
     push();
     return post({ type: "install", code: card.code, error: card.error, strict: q.get("strict") !== "0" });

@@ -38,7 +38,7 @@ python3 tools/pack_assets.py --frame-box --out PACKS      # pictures, sounds, mu
 python3 tools/pack_engine.py --out OUT --packs PACKS      # runtime, engine, licences, source patch -> flare-engine.glb
 ```
 
-Then upload every pack to Yumina, list the asset ids in the `flare-packs` variable (see `tools/harness/README.md`), and
+Then upload every pack to Yumina, list the asset ids in a variable (see `tools/harness/README.md`), and
 use the files in `card/` as the card's interface. `tools/harness/` runs the card on your own computer in a page that
 imitates Yumina's sandbox.
 
