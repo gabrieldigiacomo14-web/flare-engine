@@ -37,6 +37,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 
 #include "SDLHardwareRenderDevice.h"
 #include "SDLFontEngine.h"
+#include "WebHost.h"
 
 SDLHardwareImage::SDLHardwareImage(RenderDevice *_device, SDL_Renderer *_renderer)
 	: Image(_device)
@@ -47,6 +48,9 @@ SDLHardwareImage::SDLHardwareImage(RenderDevice *_device, SDL_Renderer *_rendere
 }
 
 SDLHardwareImage::~SDLHardwareImage() {
+#ifdef __EMSCRIPTEN__
+	WebHost::forgetImage(this);
+#endif
 	if (surface)
 		SDL_DestroyTexture(surface);
 	if (pixel_batch_surface)
@@ -247,6 +251,15 @@ Image* SDLHardwareImage::resize(int width, int height) {
 
 	scaled->surface = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, width, height);
 
+#ifdef __EMSCRIPTEN__
+	if (scaled->surface != NULL && WebHost::isPending(this)) {
+		// our pixels are still being downloaded, so stretch them once they are here
+		WebHost::copyWhenReady(this, scaled);
+		this->unref();
+		return scaled;
+	}
+#endif
+
 	if (scaled->surface != NULL) {
 		// copy the source texture to the new texture, stretching it in the process
 		SDL_SetRenderTarget(renderer, scaled->surface);
@@ -337,6 +350,10 @@ int SDLHardwareRenderDevice::createContextInternal() {
 	}
 
 	w_flags = w_flags | SDL_WINDOW_RESIZABLE;
+#ifdef __EMSCRIPTEN__
+	// draw in physical pixels when the page is zoomed or the screen is high density
+	w_flags = w_flags | SDL_WINDOW_ALLOW_HIGHDPI;
+#endif
 
 	if (settings->hwsurface) {
 		r_flags = SDL_RENDERER_ACCELERATED | SDL_RENDERER_TARGETTEXTURE;
@@ -652,7 +669,9 @@ void SDLHardwareRenderDevice::updateTitleBar() {
 	if (!window) return;
 
 	title = Utils::strdup(msg->get(eset->misc.window_title));
+#ifndef __EMSCRIPTEN__
 	titlebar_icon = IMG_Load(mods->locate("images/logo/icon.png").c_str());
+#endif
 
 	if (title) SDL_SetWindowTitle(window, title);
 	if (titlebar_icon) SDL_SetWindowIcon(window, titlebar_icon);
@@ -668,7 +687,11 @@ Image *SDLHardwareRenderDevice::loadImage(const std::string& filename, int error
 	SDLHardwareImage *image = new SDLHardwareImage(this, renderer);
 	if (!image) return NULL;
 
+#ifdef __EMSCRIPTEN__
+	WebHost::requestImage(image, renderer, mods->locate(filename));
+#else
 	image->surface = IMG_LoadTexture(renderer, mods->locate(filename).c_str());
+#endif
 
 	if(image->surface == NULL) {
 		delete image;
@@ -761,6 +784,17 @@ int SDLHardwareRenderDevice::loadQueuedImage(void* data) {
 }
 
 void SDLHardwareRenderDevice::loadQueuedImages() {
+#ifdef __EMSCRIPTEN__
+	// no threads here: every image is downloaded and decoded by the browser in parallel
+	for (size_t i = 0; i < image_queue.size(); ++i) {
+		Image* image = loadImage(image_queue[i].filename, image_queue[i].error_type);
+		if (image)
+			image_queue_cleanup.push_back(image);
+	}
+	image_queue.clear();
+	return;
+#endif
+
 	std::vector<SDL_Thread*> threads(image_queue.size(), NULL);
 
 	for (size_t i = 0; i < image_queue.size(); ++i) {

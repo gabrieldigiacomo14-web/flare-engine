@@ -52,6 +52,10 @@ public:
 
 	SoundID getLastPlayedSID();
 
+#ifdef __EMSCRIPTEN__
+	void webFileReady(bool is_music, const std::string& path, bool ok);
+#endif
+
 private:
 	typedef std::map<std::string, int> VirtualChannelMap;
 	typedef VirtualChannelMap::iterator VirtualChannelMapIterator;
@@ -73,6 +77,20 @@ private:
 	std::string music_filename;
 
 	SoundID last_played_sid;
+
+#ifdef __EMSCRIPTEN__
+	// sounds that were started before their file was downloaded
+	class WaitingPlayback {
+	public:
+		SoundID sid;
+		std::string channel;
+		FPoint pos;
+		bool loop;
+		bool cleanup;
+		uint32_t requested;
+	};
+	std::vector<WaitingPlayback> waiting;
+#endif
 };
 
 #endif

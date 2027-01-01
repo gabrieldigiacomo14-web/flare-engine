@@ -54,6 +54,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "UtilsFileSystem.h"
 #include "UtilsMath.h"
 #include "WidgetTooltip.h"
+#include "WebHost.h"
 
 #include <stdint.h>
 #include <limits>
@@ -193,6 +194,10 @@ int MapRenderer::load(const std::string& fname) {
 	is_spawn_map = (fname == "maps/spawn.txt");
 
 	Map::load(fname);
+
+#ifdef __EMSCRIPTEN__
+	WebHost::mapLoaded(fname);
+#endif
 
 	loadMusic();
 

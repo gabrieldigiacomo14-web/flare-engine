@@ -35,11 +35,13 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 
 #include <emscripten.h>
 
+#include "WebHost.h"
+
 Platform platform;
 
 Platform::Platform()
 	: has_exit_button(false)
-	, is_mobile_device(false)
+	, is_mobile_device(EM_ASM_INT({ return Module.webHost.touch ? 1 : 0; }) != 0)
 	, force_hardware_cursor(false)
 	, has_lock_file(false)
 	, needs_alt_escape_key(true)
@@ -117,68 +119,28 @@ bool Platform::dirRemove(const std::string& path) {
 	return true;
 }
 
+// The page restores the config and save files before it starts the engine, and keeps them for the player whenever
+// FSCommit() is called. See WebHost.h
 void Platform::FSInit() {
-    EM_ASM(
-        FS.mkdir('/flare_data');
-        FS.mount(IDBFS,{},'/flare_data');
-
-        Module.print("start file sync..");
-        Module.syncdone = 0;
-
-        FS.syncfs(true, function(err) {
-                       assert(!err);
-                       Module.print("end file sync..");
-                       Module.syncdone = 1;
-        });
-    );
 }
 
 bool Platform::FSCheckReady() {
-    if(emscripten_run_script_int("Module.syncdone") == 1) {
-        FILE *config_file = fopen(std::string(settings->path_conf + "settings.txt").c_str(),"r");
-        if (config_file == NULL) {
-            //persist Emscripten current data to Indexed Db
-            EM_ASM(
-                Module.print("Start File sync..");
-                Module.syncdone = 0;
-                FS.syncfs(false, function(err) {
-                    assert(!err);
-                    Module.print("End File sync..");
-                    Module.syncdone = 1;
-                });
-            );
-			settings->saveSettings();
-			return false;
-        }
-        else {
-            fclose(config_file);
-			return true;
-        }
-    }
-	return false;
+	return true;
 }
 
 void Platform::FSCommit() {
-    EM_ASM(
-        //persist changes
-        FS.syncfs(false,function (err) {
-                          assert(!err);
-        });
-    );
+	WebHost::commitFiles();
 }
 
 void Platform::setScreenSize() {
-	// can't change window size dynamically with Emscripten, so default to 16:9 aspect ratio
-	settings->screen_w = 1920;
-	settings->screen_h = 1080;
+	// the page decides the size of the canvas
+	settings->screen_w = static_cast<unsigned short>(EM_ASM_INT({ return Module.canvas.clientWidth || 1280; }));
+	settings->screen_h = static_cast<unsigned short>(EM_ASM_INT({ return Module.canvas.clientHeight || 720; }));
 	settings->fullscreen = false;
 }
 
 void Platform::setFullscreen(bool enable) {
-	if (enable)
-		emscripten_async_run_script("Module.canvas.requestFullscreen();", 0);
-	else
-		emscripten_async_run_script("parentDocument.exitFullscreen();", 0);
+	EM_ASM({ Module.webHost.setFullscreen(!!$0); }, enable ? 1 : 0);
 }
 
 #endif // PLATFORM_CPP

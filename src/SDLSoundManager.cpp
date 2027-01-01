@@ -32,6 +32,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "SharedResources.h"
 #include "SDLSoundManager.h"
 #include "UtilsMath.h"
+#include "WebHost.h"
 
 #include <math.h>
 
@@ -141,6 +142,9 @@ void SDLSoundManager::logic() {
 }
 
 void SDLSoundManager::reset() {
+#ifdef __EMSCRIPTEN__
+	waiting.clear();
+#endif
 
 	PlaybackMapIterator it = playback.begin();
 	if (it == playback.end())
@@ -174,9 +178,15 @@ SoundID SDLSoundManager::load(const std::string& filename, const std::string& er
 	}
 
 	/* load non existing sound */
-	lsnd.chunk = Mix_LoadWAV(realfilename.c_str());
 	lsnd.refCnt = 1;
+#ifdef __EMSCRIPTEN__
+	bool downloading = WebHost::requestFile(WebHost::FILE_SOUND, realfilename);
+	lsnd.chunk = downloading ? NULL : Mix_LoadWAV(realfilename.c_str());
+	if (!lsnd.chunk && !downloading) {
+#else
+	lsnd.chunk = Mix_LoadWAV(realfilename.c_str());
 	if (!lsnd.chunk) {
+#endif
 		Utils::logError("SoundManager: %s: Loading sound %s (%s) failed: %s", errormessage.c_str(),
 				realfilename.c_str(), filename.c_str(), Mix_GetError());
 		return 0;
@@ -207,7 +217,14 @@ void SDLSoundManager::unload(SoundID sid) {
 		return;
 
 	if (--it->second->refCnt == 0) {
-		Mix_FreeChunk(it->second->chunk);
+		if (it->second->chunk)
+			Mix_FreeChunk(it->second->chunk);
+#ifdef __EMSCRIPTEN__
+		for (size_t i = waiting.size(); i > 0; --i) {
+			if (waiting[i-1].sid == sid)
+				waiting.erase(waiting.begin() + (i-1));
+		}
+#endif
 		delete it->second;
 		sounds.erase(it);
 	}
@@ -230,6 +247,20 @@ void SDLSoundManager::play(SoundID sid, const std::string& channel, const FPoint
 	it = sounds.find(sid);
 	if (it == sounds.end())
 		return;
+
+#ifdef __EMSCRIPTEN__
+	if (!it->second->chunk) {
+		WaitingPlayback w;
+		w.sid = sid;
+		w.channel = channel;
+		w.pos = pos;
+		w.loop = loop;
+		w.cleanup = cleanup;
+		w.requested = SDL_GetTicks();
+		waiting.push_back(w);
+		return;
+	}
+#endif
 
 	/* create playback object and start playback of sound chunk */
 	Playback p;
@@ -331,6 +362,14 @@ void SDLSoundManager::loadMusic(const std::string& filename) {
 	if (filename == "")
 		return;
 
+#ifdef __EMSCRIPTEN__
+	if (WebHost::requestFile(WebHost::FILE_MUSIC, mods->locate(filename))) {
+		// webFileReady() starts it, unless another track was requested by then
+		music_filename = filename;
+		return;
+	}
+#endif
+
 	music = Mix_LoadMUS(mods->locate(filename).c_str());
 	if (music) {
 		music_filename = filename;
@@ -377,3 +416,47 @@ SoundID SDLSoundManager::getLastPlayedSID() {
 	return ret;
 }
 
+#ifdef __EMSCRIPTEN__
+/**
+ * A sound or music file that load() or loadMusic() asked for has been downloaded (or could not be)
+ */
+void SDLSoundManager::webFileReady(bool is_music, const std::string& path, bool ok) {
+	if (!ok) {
+		Utils::logError("SoundManager: Couldn't download '%s'", path.c_str());
+		return;
+	}
+
+	if (is_music) {
+		if (!music && !music_filename.empty() && mods->locate(music_filename) == path) {
+			std::string filename = music_filename;
+			music_filename = "";
+			loadMusic(filename);
+		}
+		return;
+	}
+
+	SoundID sid = Utils::hashString(path);
+	SoundMapIterator it = sounds.find(sid);
+	if (it == sounds.end() || it->second->chunk)
+		return;
+
+	it->second->chunk = Mix_LoadWAV(path.c_str());
+	if (!it->second->chunk) {
+		Utils::logError("SoundManager: Loading sound %s failed: %s", path.c_str(), Mix_GetError());
+		return;
+	}
+
+	std::vector<WaitingPlayback> due;
+	for (size_t i = waiting.size(); i > 0; --i) {
+		if (waiting[i-1].sid == sid) {
+			due.push_back(waiting[i-1]);
+			waiting.erase(waiting.begin() + (i-1));
+		}
+	}
+	for (size_t i = due.size(); i > 0; --i) {
+		// a one-off sound that is late by more than this would no longer match what is on screen
+		if (due[i-1].loop || SDL_GetTicks() - due[i-1].requested < 400)
+			play(sid, due[i-1].channel, due[i-1].pos, due[i-1].loop, due[i-1].cleanup);
+	}
+}
+#endif

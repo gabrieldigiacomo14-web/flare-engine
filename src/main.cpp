@@ -45,6 +45,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "UtilsFileSystem.h"
 #include "UtilsParsing.h"
 #include "Version.h"
+#include "WebHost.h"
 
 GameSwitcher *gswitch;
 
@@ -101,7 +102,18 @@ static void init(const CmdLineArgs& cmd_line_args) {
 	Utils::logInfo("main: PATH_DATA = '%s'", settings->path_data.c_str());
 
 	// SDL Inits
+#ifdef __EMSCRIPTEN__
+	// embedded pages are often not allowed to use gamepads, and may have no audio. The game runs without either
+	if (SDL_Init(SDL_INIT_VIDEO) == 0) {
+		if (SDL_InitSubSystem(SDL_INIT_AUDIO) < 0)
+			Utils::logError("main: Could not initialize audio: %s", SDL_GetError());
+		if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) < 0)
+			Utils::logError("main: Could not initialize gamepads: %s", SDL_GetError());
+	}
+	else {
+#else
 	if ( SDL_Init (SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) < 0 ) {
+#endif
 		Utils::logError("main: Could not initialize SDL: %s", SDL_GetError());
 		Utils::logErrorDialog("main: Could not initialize SDL: %s", SDL_GetError());
 		Utils::Exit(1);
@@ -328,26 +340,92 @@ std::string parseArgValue(const std::string &arg) {
 }
 
 #ifdef __EMSCRIPTEN__
-void EmscriptenMainLoop() {
+/**
+ * One turn of mainLoop() per browser frame. The timing is the same: game logic runs at max_frames_per_sec however fast
+ * the browser draws, and time spent loading or paused is not caught up on.
+ */
+static void EmscriptenMainLoop() {
+	static uint64_t logic_ticks = 0;
+
 	if (!init_finished) {
 		if (platform.FSCheckReady()) {
 			// browsers don't have command line args, so pass default struct to init
 			init(CmdLineArgs());
 			init_finished = true;
-			emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, static_cast<int>(1000/settings->max_frames_per_sec));
+			logic_ticks = SDL_GetPerformanceCounter();
 		}
 		return;
 	}
 
-	SDL_PumpEvents();
-	inpt->handle();
+	uint64_t now_ticks = SDL_GetPerformanceCounter();
 
-	gswitch->logic();
-	inpt->resetScroll();
+	// Wait for the images that were requested so far. The last frame (usually the loading screen) stays visible.
+	if (WebHost::imagesPending()) {
+		logic_ticks = now_ticks;
+		return;
+	}
+
+	const uint64_t ticks_per_frame = SDL_GetPerformanceFrequency() / settings->max_frames_per_sec;
+
+	if (now_ticks < logic_ticks)
+		return;
+
+	// a background tab gets no frames at all, so don't replay what it missed
+	if (now_ticks - logic_ticks > SDL_GetPerformanceFrequency() / 2)
+		logic_ticks = now_ticks;
+
+	bool done = false;
+
+	while (now_ticks >= logic_ticks && !done) {
+		if (gswitch->isLoadingFrame()) {
+			logic_ticks = now_ticks + 1;
+			break;
+		}
+
+		SDL_PumpEvents();
+		inpt->handle();
+
+		gswitch->logic();
+		inpt->resetScroll();
+
+		done = gswitch->done || inpt->done;
+
+		logic_ticks += ticks_per_frame;
+
+		if (gswitch->isPaused()) {
+			logic_ticks = now_ticks + ticks_per_frame;
+			break;
+		}
+
+		// something was loaded: finish that before the game goes on
+		if (WebHost::imagesPending())
+			break;
+	}
+
+	if (done) {
+		emscripten_cancel_main_loop();
+
+		gswitch->saveUserSettings();
+		bool restart = settings->soft_reset;
+		cleanup();
+		delete settings;
+		settings = NULL;
+
+		WebHost::commitFiles();
+		WebHost::exited(restart);
+		return;
+	}
+
+	render_device->loadQueuedImages();
+	if (WebHost::imagesPending())
+		return;
 
 	render_device->blankScreen();
 	gswitch->render();
-	render_device->commitFrame();
+
+	// drawing can also be the first use of an image. Show the frame once it is complete.
+	if (!WebHost::imagesPending())
+		render_device->commitFrame();
 }
 #endif
 
@@ -430,7 +508,7 @@ soft_reset:
 		srand(static_cast<unsigned int>(time(NULL)));
 #ifdef __EMSCRIPTEN__
 		platform.FSInit();
-		emscripten_set_main_loop(EmscriptenMainLoop, settings->max_frames_per_sec, 1);
+		emscripten_set_main_loop(EmscriptenMainLoop, 0, 1);
 #else
 		init(cmd_line_args);
 

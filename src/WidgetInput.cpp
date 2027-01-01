@@ -28,6 +28,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "SharedResources.h"
 #include "SoundManager.h"
 #include "WidgetInput.h"
+#include "WebHost.h"
 
 const std::string WidgetInput::DEFAULT_FILE = "images/menus/input.png";
 const std::string WidgetInput::NO_FILE = "_NO_FILE_";
@@ -141,13 +142,33 @@ bool WidgetInput::logicAt(int x, int y) {
 
 	if (checkClick(mouse)) {
 		edit_mode = true;
+#ifdef __EMSCRIPTEN__
+		if (platform.is_mobile_device)
+			WebHost::beginText(text, max_length);
+#else
 		if (platform.is_mobile_device) {
 			// Not sure if this is SDL's fault or Android's fault...
 			// But the on screen keyboard only triggers the backspace input on text that was entered with the on screen keyboard
 			// So we have to delete the existing text here.
 			setText("");
 		}
+#endif
 	}
+
+#ifdef __EMSCRIPTEN__
+	// the page shows its own input field on touch devices
+	if (edit_mode && platform.is_mobile_device) {
+		std::string typed;
+		bool finished;
+		if (WebHost::takeText(typed, finished)) {
+			if (max_length > 0 && typed.length() > max_length)
+				typed = typed.substr(0, max_length);
+			setText(typed);
+		}
+		if (finished)
+			edit_mode = false;
+	}
+#endif
 
 	// if clicking elsewhere unfocus the text box
 	if (inpt->pressing[Input::MAIN1]) {
