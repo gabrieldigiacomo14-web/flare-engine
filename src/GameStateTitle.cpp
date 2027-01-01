@@ -366,6 +366,8 @@ void GameStateTitle::refreshWidgets() {
 
 	label_version->setPos(settings->view_w, 0);
 
+	if (menu_language)
+		menu_language->align();
 	if (menu_movement_type)
 		menu_movement_type->align();
 	if (prompt_select_mods)

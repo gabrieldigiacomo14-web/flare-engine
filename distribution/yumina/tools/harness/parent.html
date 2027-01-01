@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flare card harness</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #121316; color: #ddd; font: 13px system-ui; overflow: hidden }
+  iframe { display: block; border: 0; width: 100%; height: 100% }
+  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 8px 14px; background: #333; border-radius: 6px; display: none }
+  #left { position: fixed; inset: 0; display: none; place-items: center; background: #223 }
+</style>
+<div id="toast"></div><div id="left">Back in Yumina</div>
+<script>
+/* The host side. Options in the address: fake, strict=0, kbps=800, fail=base:2, guest, quota (browser storage
+   refuses writes), stay (backToYumina does nothing), lang=de, fresh (forget saves first), new (a new chat). */
+const q = new URLSearchParams(location.search);
+const LOCAL = "flare-harness:local:", PLAYER = "flare-harness:player", SESSION = "flare-harness:session";
+if (q.has("fresh")) for (const k of Object.keys(localStorage)) if (k.startsWith("flare-harness:")) localStorage.removeItem(k);
+if (q.has("new")) localStorage.removeItem(SESSION);
+const json = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+// Like Yumina: an open chat has its own variables, a new one starts from what is kept for the player.
+let variables = json(SESSION) || { "flare-saves": {}, ...(json(PLAYER) || {}) };
+let theater = false, playerTimer = 0;
+const H = (window.harness = { calls: [], saved: [], toasts: [], left: false, variables: () => variables, push });
+
+const frame = document.createElement("iframe");
+frame.setAttribute("sandbox", "allow-scripts allow-forms allow-pointer-lock");
+frame.allow = "autoplay; fullscreen; pointer-lock";
+frame.referrerPolicy = "no-referrer";
+frame.title = "Yumina Sandbox";
+frame.src = "/sandbox/index.html";
+document.body.prepend(frame);
+
+const post = (msg) => frame.contentWindow.postMessage({ harness: msg }, "*");
+function push() {
+  const guest = q.has("guest");
+  post({ type: "state", state: {
+    variables, language: q.get("lang") || "en", readOnly: false, mode: guest ? "guest-preview" : "session",
+    capabilities: { canSendMessage: !guest, canPersistSession: !guest, canUseSessionApis: !guest, requiresAuth: guest },
+    worldName: "Flare", worldId: "world", sessionId: guest ? "" : "session", messages: [],
+  } });
+}
+const methods = {
+  async fetchAsset(ref) {
+    const m = /^(?:@asset:)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(String(ref));
+    if (!m) return { ok: false, error: "bad-ref" };
+    try {
+      const r = await fetch(`/cdn/${m[1]}/original${location.search}`, { credentials: "omit" });
+      if (!r.ok) return { ok: false, error: `http-${r.status}` };
+      const bytes = await r.arrayBuffer();
+      if (bytes.byteLength > 32 * 1024 * 1024) return { ok: false, error: "too-large" };
+      return { ok: true, bytes, contentType: r.headers.get("content-type") || "" };
+    } catch (e) { return { ok: false, error: String(e.message).slice(0, 120) }; }
+  },
+  "storage.get": (key) => localStorage.getItem(LOCAL + key),
+  "storage.set": (key, value) => { if (q.has("quota")) throw new DOMException("quota", "QuotaExceededError"); localStorage.setItem(LOCAL + key, value); },
+  "storage.remove": (key) => localStorage.removeItem(LOCAL + key),
+  setVariable(id, value) {
+    variables = { ...variables, [id]: value };
+    push();
+    if (q.has("guest")) return;
+    localStorage.setItem(SESSION, JSON.stringify(variables));
+    clearTimeout(playerTimer);
+    playerTimer = setTimeout(() => { // what the server does with values that persist for the player
+      const text = JSON.stringify(variables);
+      if (text.length > 64000) console.warn("harness: player values dropped, too large:", text.length);
+      else localStorage.setItem(PLAYER, text);
+    }, 800);
+  },
+  toggleImmersive() {
+    theater = !theater;
+    if (theater) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen();
+  },
+  leaveImmersive() { if (theater) methods.toggleImmersive(); },
+  isFullscreen: () => theater,
+  openPlaySettings: () => toast("(Yumina settings would open)"),
+  backToYumina() { if (q.has("stay")) return; H.left = true; document.getElementById("left").style.display = "grid"; },
+  copyToClipboard: (text) => navigator.clipboard?.writeText(text).catch(() => {}),
+  showToast: (text) => toast(text),
+  async saveFile(name, data) {
+    if (q.has("guest")) throw new Error("not available here");
+    if (!navigator.userActivation?.isActive) throw new Error("needs a tap");
+    const text = typeof data === "string" ? data : await data.text();
+    H.saved.push({ name: /\.(json|txt)$/.test(name) ? name : name.replace(/\.\w+$/, "") + ".txt", text });
+    return { saved: true };
+  },
+};
+function toast(text) {
+  H.toasts.push(text);
+  const box = document.getElementById("toast");
+  box.textContent = text; box.style.display = "block";
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => (box.style.display = "none"), 2500);
+}
+addEventListener("message", async (e) => {
+  if (e.source !== frame.contentWindow || !e.data?.harness) return;
+  const { id, method, args } = e.data.harness;
+  if (method === "ready") {
+    const card = await (await fetch("/card.json" + location.search)).json();
+    H.ids = card.ids;
+    if (card.error) console.error("The card does not compile:", card.error);
+    push();
+    return post({ type: "install", code: card.code, error: card.error, strict: q.get("strict") !== "0" });
+  }
+  H.calls.push(method === "setVariable" ? [method, args[0], JSON.stringify(args[1]).length] : [method, String(args?.[0] ?? "").slice(0, 80)]);
+  try {
+    if (!methods[method]) throw new Error("unknown_method:" + method);
+    const result = await methods[method](...(args || []));
+    if (id) post({ type: "answer", id, result }); // structured clone, as in Yumina: the bytes are copied
+  } catch (error) { if (id) post({ type: "answer", id, error: String(error.message || error) }); else console.error(error); }
+});
+</script>
+</html>
