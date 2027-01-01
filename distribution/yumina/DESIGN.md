@@ -2,7 +2,7 @@
 
 ## Goal
 The real game, playable inside a Yumina card: the unmodified game rules and data from
-`flare-game` (`fantasycore` + `empyrean_campaign`), run by the real `flare-engine` compiled
+`flare-game`, run by the real `flare-engine` compiled
 to WebAssembly. Not a rewrite. Anything that differs from the desktop build is listed in README.md.
 
 Licences: engine GPL-3.0-or-later, art/data CC-BY-SA 3.0 (see flare-game/CREDITS.txt), fonts OFL 1.1.
@@ -45,7 +45,7 @@ A music track is uploaded as its own `.ogg` and listed as a pack with `"raw": tr
   "maps": { "maps/spawn.txt": {"packs":["..."], "next":["maps/other.txt"]} } }
 ```
 - `enc`: 0 stored bytes, 1 gzip, 2 browser-decodable image (WebP). `width`/`height` only for images: the size the engine must see.
-- `text`: gzip of a JSON object `{ "mods/.../file.txt": "contents", ... }` with every text file (`.txt`, `.po`, `.pot`) of both mods
+- `text`: gzip of a JSON object `{ "mods/.../file.txt": "contents", ... }` with every text file (`.txt`, `.po`, `.pot`) of every mod
   and `flare-engine/mods` (`mods/default`, `mods/mods.txt`). Written to the in-memory filesystem before the engine starts.
 - Keys keep the original path and extension (`.png`), so the game data needs no edits.
 
@@ -57,17 +57,41 @@ A music track is uploaded as its own `.ogg` and listed as a pack with `"raw": tr
 - Sounds and music start when their bytes arrive; they never hold the loop.
 - After a map loads, packs for the neighbouring maps are fetched in the background.
 
+## Engine pack
+`flare-engine.glb` is made by `tools/pack_engine.py`. Its JSON chunk has a directory,
+`extras.files = { name: [offset, length] }`, with `runtime.js`, `flare.js`, `flare.wasm`, `manifest.json`,
+`LICENSES.txt` and `engine.patch`. A new version of the game data or the engine changes only packs, not the card's code.
+
 ## Runtime <-> card
 `runtime.js` is a function body: `new Function("host", source)(host)` returns a promise of a controller.
 ```ts
 host = {
-  canvas: HTMLCanvasElement,
+  canvas: HTMLCanvasElement,                          // the runtime sets its id
   engineFiles: { js: string, wasm: ArrayBuffer, manifest: object },
   loadPack(name: string): Promise<ArrayBuffer>,       // whole file as uploaded
-  loadSaves(): Promise<string|null>, storeSaves(s: string): Promise<void>,   // opaque string
+  loadSaves(): Promise<string|null>,
+  storeSaves(full: string, small: string): Promise<void>,   // opaque strings; small has no fog-of-war files
   onProgress({phase, loaded, total, label}), onError(message), onReady(),
   onBusy(isLoading: boolean),
+  onTextInput(active, value, maxLength),              // touch devices: show a text field
+  onFullscreen(on), onExit(restart),                  // restart: start a new engine on a new canvas
   touch: boolean, language: string
 }
-controller = { resize(cssWidth, cssHeight), pause(), resume(), setMuted(b), flushSaves(): Promise<void>, dispose() }
+controller = {
+  resize(), pause(), resume(), setMuted(b), flushSaves(): Promise<void>, dispose(),
+  setText(value), endText(),                          // from the text field
+  audioState(), startAudio(), exportSaves(), module()
+}
 ```
+
+## Saves
+The engine writes its ordinary config and save files to an in-memory folder. Whenever it commits them, the runtime packs
+the folder into one string (gzip, base64) and hands it to the card. The card keeps it in `api.storage` and in the
+`flare-saves` variable (`persist: "player"`), which Yumina keeps for the account up to 64,000 characters.
+
+Settings that depend on the device (touch controls, mouse movement, cursor) go back to the engine's defaults when a save
+moves between a computer and a phone.
+
+## Mods
+All mods of both repositories are packed. `fantasycore` and `empyrean_campaign` are active, as in the desktop release;
+the others can be switched on in Configuration > Mods.

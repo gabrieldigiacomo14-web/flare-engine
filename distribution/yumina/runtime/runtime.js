@@ -134,14 +134,15 @@ function fetchToDisk(key) {
 
 // ---------------------------------------------------------------- saves
 
-async function packSaves() {
+// skip: leave out the files whose path matches
+async function packSaves(skip) {
   const files = {};
   const walk = (dir) => {
     for (const name of M.FS.readdir(dir)) {
       if (name === "." || name === "..") continue;
       const path = dir + "/" + name;
       if (M.FS.isDir(M.FS.stat(path).mode)) walk(path);
-      else if (!/\.log$|flare_log|\/flare_lock$/.test(path)) files[path.slice(SAVE_ROOT.length + 1)] = M.FS.readFile(path, { encoding: "utf8" });
+      else if (!/\.log$|flare_log|\/flare_lock$/.test(path) && !(skip && skip.test(path))) files[path.slice(SAVE_ROOT.length + 1)] = M.FS.readFile(path, { encoding: "utf8" });
     }
   };
   walk(SAVE_ROOT);
@@ -170,7 +171,9 @@ function saveNow() {
   saving = saving.then(async () => {
     const text = await packSaves();
     if (text === lastSaved) return;
-    await host.storeSaves(text);
+    // Explored-map shading (fog of war) is most of a long game's save. The second copy, for storage that is short on
+    // space, goes without it: the engine starts that shading afresh.
+    await host.storeSaves(text, text.length > 20000 ? await packSaves(/\/fow\/[^/]*$/) : text);
     lastSaved = text;
   }).catch((e) => console.error("Flare: saving failed", e));
   return saving;

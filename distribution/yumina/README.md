@@ -1,0 +1,41 @@
+# Flare: Empyrean Campaign in a Yumina card
+
+The real engine (this repository, compiled to WebAssembly) with the real game data (`flare-game`), running inside a
+[Yumina](https://yumina.io) card. Rules, maps, quests, enemies, powers, items, animations and sounds are not
+re-created: they are the same code and the same files as the desktop game.
+
+[DESIGN.md](DESIGN.md) explains how it works.
+
+## Differences from the desktop game
+
+- **Pictures** are stored as WebP instead of PNG. Interface art and icons are stored losslessly; large animation sheets
+  are slightly compressed. The pack report lists the measured difference. Very large sheets are cut into smaller ones,
+  which does not change what is drawn.
+- **Loading**: a map's pictures are downloaded the first time you go there, so the first visit can take longer. Music
+  starts once it has been downloaded.
+- **Gamepads** do not work: Yumina does not let cards use them.
+- **Saves** are kept in the browser and in the player's Yumina account. The account copy of a long game leaves out the
+  fog-of-war shading of explored maps, so on another device that shading starts afresh.
+- **First start** suggests the player's Yumina language instead of English.
+- **Settings** that a browser decides itself are hidden: renderer, hardware surfaces, V-sync and threaded loading.
+- Changing the language or the mods can restart the engine, because other fonts have to be downloaded.
+- On phones the engine's own touch controls are switched on, as in the Android version.
+
+## Build
+
+Needs Emscripten 4.0.9, Python 3 with Pillow, Node.js, and `flare-game` next to this repository.
+
+```sh
+tools/build_engine.sh OUT OBJ                 # flare.js, flare.wasm
+python3 tools/pack_assets.py --help           # pictures, sounds, music and text -> *.glb, *.ogg, manifest.json
+python3 tools/pack_engine.py --packs PACKS    # runtime, engine, manifest, licences, source patch -> flare-engine.glb
+```
+
+Then upload every pack to Yumina, put the asset ids in `PACKS` in `card/index.tsx`, and use the files in `card/` as the
+card's interface. `tools/harness/` runs the card on your own computer in a page that imitates Yumina's sandbox.
+
+## Licences
+
+The engine and everything in this folder are GPL-3.0-or-later. The game's art and data are CC-BY-SA 3.0, by the authors
+listed in `flare-game/CREDITS.txt`; the converted pictures are under the same licence. Fonts are under the SIL Open Font
+License 1.1. The card shows the credits and offers the licence texts and the engine changes as a download.
