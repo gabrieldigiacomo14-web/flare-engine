@@ -1,0 +1,6 @@
+pos=0,0,520,320
+align=center
+background=images/menus/modal_window.png
+label_title=260,36,center,center
+button_continue=68,108
+button_exit=68,196
