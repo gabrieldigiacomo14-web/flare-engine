@@ -106,6 +106,7 @@ public:
 	void renderTooltips(const Point& position);
 	bool isWithinSlots(const Point& mouse);
 	bool isWithinMenus(const Point& mouse);
+	bool isAiming() { return twostep_slot != -1; }
 	void addPower(const PowerID id, const PowerID target_id);
 
 	WidgetSlot* getSlotFromPosition(const Point& position);

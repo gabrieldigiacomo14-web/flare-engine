@@ -250,6 +250,8 @@ Image* SDLHardwareImage::resize(int width, int height) {
 	if (!scaled) return NULL;
 
 	scaled->surface = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, width, height);
+	if (scaled->surface != NULL)
+		SDL_SetTextureBlendMode(scaled->surface, SDL_BLENDMODE_BLEND);
 
 #ifdef __EMSCRIPTEN__
 	if (scaled->surface != NULL && WebHost::isPending(this)) {
@@ -262,8 +264,11 @@ Image* SDLHardwareImage::resize(int width, int height) {
 
 	if (scaled->surface != NULL) {
 		// copy the source texture to the new texture, stretching it in the process
+		// (without blending, which would put it on top of whatever the new texture contains and lose its transparency)
 		SDL_SetRenderTarget(renderer, scaled->surface);
+		SDL_SetTextureBlendMode(surface, SDL_BLENDMODE_NONE);
 		SDL_RenderCopyEx(renderer, surface, NULL, NULL, 0, NULL, SDL_FLIP_NONE);
+		SDL_SetTextureBlendMode(surface, SDL_BLENDMODE_BLEND);
 		SDL_SetRenderTarget(renderer, NULL);
 
 		// Remove the old surface

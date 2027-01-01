@@ -147,6 +147,11 @@ std::string VersionInfo::createVersionReqString(Version& v1, Version& v2) {
 }
 
 std::string VersionInfo::createVersionStringFull() {
+#ifdef __EMSCRIPTEN__
+	// the game has its own name, so say what this is the version of
+	return NAME + " engine " + ENGINE.getString();
+#else
 	// example output: Flare 1.0 (Linux)
 	return NAME + " " + ENGINE.getString() + " (" + std::string(SDL_GetPlatform()) + ")";
+#endif
 }

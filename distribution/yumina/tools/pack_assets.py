@@ -34,6 +34,7 @@ Image.MAX_IMAGE_PIXELS = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+BRANDING = os.path.join(os.path.dirname(HERE), "branding")
 MODS = ("default", "fantasycore", "empyrean_campaign")      # load order of the campaign, a later mod wins
 EXTRA_MODS = {                                               # off unless switched on in the Mods tab -> pack
     "alpha_demo": "extras", "centered_statbars": "extras", "devlab": "extras", "gcw0_defaults": "extras",
@@ -57,12 +58,12 @@ class Mods:
         self.root = {m: os.path.join(engine if m in ("default", "gcw0_defaults") else game, "mods", m) for m in order}
         self.files = collections.defaultdict(dict)          # relative path -> {mod: absolute path}
         for mod in order:
-            for folder, dirs, names in os.walk(self.root[mod]):
-                dirs.sort()
-                for name in sorted(names):
-                    path = os.path.join(folder, name)
-                    rel = os.path.relpath(path, self.root[mod]).replace(os.sep, "/")
-                    self.files[rel][mod] = path
+            for root in (self.root[mod], os.path.join(BRANDING, "mods", mod)):     # our own title screen comes on top
+                for folder, dirs, names in os.walk(root):
+                    dirs.sort()
+                    for name in sorted(names):
+                        path = os.path.join(folder, name)
+                        self.files[os.path.relpath(path, root).replace(os.sep, "/")][mod] = path
         self.overrides = {}                                  # key "mods/<mod>/<rel>" -> replaced text
 
     def key(self, rel, mod=None):
@@ -640,7 +641,7 @@ PACKS = [
         "images/icons/*", "images/cursors/*", "images/portraits/*", "images/logo/*", "images/credits/*",
         "images/menus/buttons/*", "images/menus/backgrounds/*",
         *("images/menus/%s.png" % n for n in
-          "logo config confirm_bg modal_window tooltips input tab_active tab_inactive portrait_border "
+          "logo logo_unskied touch_* config confirm_bg modal_window tooltips input tab_active tab_inactive portrait_border "
           "game_slots game_slot_select frame_background credits_fantasycore movement_type* dev_console "
           "slot_selected slot_empty disabled attention_glow powers_unlock".split()),
         "soundfx/widget_activate.ogg"]),

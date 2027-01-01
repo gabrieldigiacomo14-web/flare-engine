@@ -27,6 +27,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "CursorManager.h"
 #include "InputState.h"
 #include "MenuManager.h"
+#include "MenuTouchControls.h"
 #include "MessageEngine.h"
 #include "Platform.h"
 #include "RenderDevice.h"
@@ -46,6 +47,8 @@ SDLInputState::SDLInputState(void)
 	, resize_cooldown()
 	, joystick_init(false)
 	, text_input(false)
+	, stick_held(false)
+	, stick_finger(0)
 	, gamepad(NULL)
 {
 	platform.setExitEventFilter();
@@ -290,6 +293,10 @@ void SDLInputState::initBindings() {
 	setBind(Input::TEXTEDIT_DOWN, InputBind::KEY, SDL_SCANCODE_DOWN, NULL);
 }
 
+Point SDLInputState::touchPosition(const SDL_TouchFingerEvent& touch) {
+	return Point(static_cast<int>(touch.x * settings->view_w), static_cast<int>(touch.y * settings->view_h));
+}
+
 void SDLInputState::handle() {
 	InputState::handle();
 
@@ -398,7 +405,11 @@ void SDLInputState::handle() {
 			// Mobile touch events
 			// NOTE Should these be limited to mobile only?
 			case SDL_FINGERMOTION:
-				if (settings->touchscreen) {
+				if (stick_held && event.tfinger.fingerId == stick_finger) {
+					if (menu)
+						menu->touch_controls->moveStick(touchPosition(event.tfinger));
+				}
+				else if (settings->touchscreen) {
 					mode = MODE_TOUCHSCREEN;
 					curs->show_cursor = false;
 					mouse.x = static_cast<int>((event.tfinger.x + event.tfinger.dx) * settings->view_w);
@@ -421,7 +432,13 @@ void SDLInputState::handle() {
 				}
 				break;
 			case SDL_FINGERDOWN:
-				if (settings->touchscreen) {
+				if (!stick_held && menu && menu->touch_controls->grabStick(touchPosition(event.tfinger))) {
+					mode = MODE_TOUCHSCREEN;
+					curs->show_cursor = false;
+					stick_held = true;
+					stick_finger = event.tfinger.fingerId;
+				}
+				else if (settings->touchscreen) {
 					mode = MODE_TOUCHSCREEN;
 					curs->show_cursor = false;
 					touch_locked = true;
@@ -438,7 +455,16 @@ void SDLInputState::handle() {
 				}
 				break;
 			case SDL_FINGERUP:
-				if (settings->touchscreen) {
+				if (stick_held && event.tfinger.fingerId == stick_finger) {
+					stick_held = false;
+					if (menu && menu->touch_controls->releaseStick() && touch_fingers.empty()) {
+						// the finger did not steer, so it was a tap on something in the world
+						mouse = touchPosition(event.tfinger);
+						pressing[Input::MAIN1] = true;
+						un_press[Input::MAIN1] = true;
+					}
+				}
+				else if (settings->touchscreen) {
 					// MAIN1 might have been set to un-press from a SDL_MOUSEBUTTONUP event
 					un_press[Input::MAIN1] = false;
 

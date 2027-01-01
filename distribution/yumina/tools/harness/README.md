@@ -37,7 +37,7 @@ node distribution/yumina/tools/harness/shot.mjs --url "http://127.0.0.1:8137/?fr
   --steps '[{"waitFor":".fl-go"},{"click":".fl-go"},{"waitFor":".fl-corner"},{"wait":1500},{"shot":"title"}]'
 ```
 
-`--steps` is JSON or a file. Steps: `wait` ms, `waitFor` selector, `until` code, `move`, `click`, `rightclick`, `tap`,
+`--steps` is JSON or a file. Steps: `wait` ms, `waitFor` selector, `until` code, `move`, `click`, `rightclick`, `tap`, `touch` [[x, y, finger], ...] (all fingers that are down now),
 `mousedown`, `mouseup`, `down`, `up`, `press`, `type`, `files` [selector, file], `eval` code in the card, `host` code in the
 page around it, `clickhost` text, `size` [w, h], `reload`, `goto`, `shot` name. A target is `[x, y]` inside the card or a
 selector. Options: `--size 1280x720`, `--mobile` (touch, 375x667), `--sound` (sound needs no click), `--patience` seconds,

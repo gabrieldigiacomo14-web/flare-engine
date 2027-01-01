@@ -72,6 +72,7 @@ const spot = async (target) => { // [x, y] in the card, or a selector
   const box = await frame().locator(target).first().boundingBox({ timeout: 10000 });
   return [box.x + box.width / 2, box.y + box.height / 2]; // already in page coordinates
 };
+const fingers = new Set();
 const act = {
   wait: (ms) => page.waitForTimeout(ms),
   waitFor: (selector) => until(`!!document.querySelector(${JSON.stringify(selector)})`),
@@ -81,6 +82,13 @@ const act = {
   clickhost: (text) => page.getByText(text, { exact: true }).first().click({ timeout: 10000 }), // a button of the page around the card
   rightclick: async (t) => page.mouse.click(...(await spot(t)), { button: "right" }),
   tap: async (t) => page.touchscreen.tap(...(await spot(t))),
+  touch: async (points) => { // every finger that is on the screen now: [[x, y, finger number], ...], [] = all lifted
+    const fresh = points.some(([, , id = 0]) => !fingers.has(id));
+    fingers.clear();
+    const touchPoints = [];
+    for (const [x, y, id = 0] of points) { const at = await spot([x, y]); fingers.add(id); touchPoints.push({ x: at[0], y: at[1], id }); }
+    await cdp.send("Input.dispatchTouchEvent", { type: !points.length ? "touchEnd" : fresh ? "touchStart" : "touchMove", touchPoints });
+  },
   mousedown: async (t) => { await page.mouse.move(...(await spot(t))); await page.mouse.down(); },
   mouseup: () => page.mouse.up(),
   down: (key) => page.keyboard.down(key),

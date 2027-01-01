@@ -64,10 +64,15 @@ public:
 private:
 	int getBindFromString(const std::string& bind, int type);
 	std::string getInputBindName(int type, int bind);
+	Point touchPosition(const SDL_TouchFingerEvent& touch);
 
 	Timer resize_cooldown;
 	bool joystick_init;
 	bool text_input;
+
+	// the finger on the movement stick is not part of touch_fingers
+	bool stick_held;
+	SDL_FingerID stick_finger;
 
 	std::vector<int> gamepad_ids;
 	SDL_GameController* gamepad;

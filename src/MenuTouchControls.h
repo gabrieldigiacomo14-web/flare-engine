@@ -26,12 +26,24 @@ class MenuTouchControls : public Menu {
 private:
 	void alignInput(Point& center, const Point& center_base, const int radius, const int _align);
 	void renderInput(const Point& center, const int radius, const Color& color);
+	Sprite* loadRound(const std::string& filename, const int size);
+	void renderStick(const FPoint& center, const FPoint& knob, uint8_t alpha);
 
+	// the movement stick appears under the finger that touches the left half of the screen
+	Sprite *stick_base;
+	Sprite *stick_knob;
 	int move_radius;
-	Point move_center;
-	Point move_center_base;
-	int move_align;
 	int move_deadzone;
+	FPoint move_center;  // where the stick is while it is held
+	FPoint move_finger;
+	Point rest_center;   // where the hint is drawn until the stick has been used
+	Point rest_center_base;
+	int move_align;
+	int move_direction;  // 0 = right, then clockwise in steps of 45 degrees, -1 = none
+	bool stick_held;
+	bool stick_moved;
+	bool stick_steering; // the direction keys are set by the stick
+	static bool stick_known;
 
 	int main1_radius;
 	Point main1_center;
@@ -55,6 +67,11 @@ public:
 	void render();
 
 	bool checkAllowMain1();
+
+	// used by InputState. A finger that grabs the stick steers until it is lifted, and is not a mouse click.
+	bool grabStick(const Point& p);
+	void moveStick(const Point& p);
+	bool releaseStick(); // returns true if the finger never moved away, which makes it a tap
 };
 
 #endif

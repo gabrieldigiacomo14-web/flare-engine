@@ -9,7 +9,7 @@ HERE = pathlib.Path(__file__).resolve()
 ENGINE = HERE.parents[3]
 GAME = ENGINE.parent / "flare-game"
 
-INTRO = """Flare: Empyrean Campaign, running on the FLARE engine in your browser.
+INTRO = """Unskied: the game Flare: Empyrean Campaign under a new name, running on the FLARE engine in your browser.
 
 Homepage:      https://flarerpg.org
 Game source:   https://github.com/flareteam/flare-game
@@ -21,7 +21,8 @@ contributions. This is an unofficial port; the Flare team did not make it and do
 Engine: GNU General Public License, version 3 or later. This build changes the engine so it can run inside a web page.
 The changes are in engine.patch, which applies to the revision above; together they are the complete source.
 Art, sound, music and data: Creative Commons Attribution-ShareAlike 3.0. The pictures were re-encoded as WebP, and the
-largest animation sheets were repacked without changing any frame.
+largest animation sheets were repacked without changing any frame. The logo on the title screen is new, under the same
+licence; the pictures of the movement stick are part of the engine.
 Fonts: SIL Open Font License 1.1.
 """
 

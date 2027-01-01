@@ -1,4 +1,4 @@
-/* Flare: Empyrean Campaign, the real engine (WebAssembly) and the real game data, inside a Yumina card.
+/* Unskied, which is Flare: Empyrean Campaign under a new name: the real engine (WebAssembly) and the real game data, inside a Yumina card.
    This file loads the packs, starts the engine on a canvas and connects it to Yumina. The engine's side of the
    connection is runtime.js, in the "engine" pack. */
 import { CSS } from "./style";
@@ -161,7 +161,7 @@ export default function FlareCard() {
     patch: () => saveFile("flare-yumina-engine.patch.txt", my.engine.text("engine.patch")),
     backup: async () => {
       await flush(my.run);
-      if (my.saves.latest()) saveFile("flare-saves.json", JSON.stringify(my.saves.latest()));
+      if (my.saves.latest()) saveFile("unskied-saves.json", JSON.stringify(my.saves.latest()));
       else api.showToast("There is no saved game yet.");
     },
     restore: async (e) => {
@@ -171,7 +171,7 @@ export default function FlareCard() {
         my.run.sealed = true; // the running game must not write over it
         await my.saves.store(copy.data);
         reboot();
-      } catch (err) { api.showToast("That is not a Flare backup file.", "error"); }
+      } catch (err) { api.showToast("That is not a backup file of this game.", "error"); }
     },
   };
 

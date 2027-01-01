@@ -1,4 +1,4 @@
-# Flare: Empyrean Campaign as a Yumina card
+# Unskied (Flare: Empyrean Campaign) as a Yumina card
 
 ## Goal
 The real game, playable inside a Yumina card: the unmodified game rules and data from

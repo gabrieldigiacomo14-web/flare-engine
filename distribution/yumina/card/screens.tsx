@@ -6,7 +6,7 @@ export function TitleScreen({ phase, bar, error, touch, onStart, onRetry }) {
   var known = bar.total > 1, part = known ? Math.min(1, bar.loaded / bar.total) : 0;
   return (
     <div className="fl-title" onClick={phase === "gate" ? onStart : undefined}>
-      <h1>Flare<small>Empyrean Campaign</small></h1>
+      <h1>Unskied<small>No one returns from the surface</small></h1>
       {phase === "loading" && (
         <div className="fl-load">
           <div className={"fl-bar" + (known ? "" : " fl-unknown")} role="progressbar" aria-label={bar.label} aria-valuenow={known ? Math.round(part * 100) : undefined}>
@@ -52,15 +52,16 @@ export function Menu({ page, go, close, actions, muted, note, licences, touch })
         </> : <button className="fl-back" onClick={() => go("menu")}>Back</button>}
         {page === "keys" && (
           <div className="fl-scroll">
-            {touch && <p>Left circle: move. Right circles: main and second attack. Tap anything else to use it.</p>}
+            {touch && <p>Move: put a thumb anywhere on the left half of the picture and drag. Right circles: main and second attack. Tap anything else to use it.</p>}
             <table><tbody>{KEYS.map((row) => <tr key={row[0]}><th>{row[0]}</th><td>{row[1]}</td></tr>)}</tbody></table>
             <p>These are the defaults. Change them in the game under Configuration, Keybindings.</p>
           </div>
         )}
         {page === "credits" && (
           <div className="fl-scroll">
-            <p>Flare is free software by the Flare team. The engine is under the GNU GPL, version 3 or later; the art, sound
-              and story are under CC-BY-SA 3.0. This card runs the real engine, changed to work in a browser.</p>
+            <p>Unskied is another name for Flare: Empyrean Campaign by the Flare team, who made the game and did not make or
+              approve this version. The engine is free software under the GNU GPL, version 3 or later; the art, sound and story are
+              under CC-BY-SA 3.0. Changed here: the name, the logo, the movement stick, and what the engine needs to run in a browser.</p>
             {SOURCES.map((url) => <button key={url} className="fl-link" onClick={() => actions.copy(url)}>{url}</button>)}
             <button className="fl-link" onClick={actions.patch}>Save the changes made to the engine (text file)</button>
             <pre>{licences}</pre>

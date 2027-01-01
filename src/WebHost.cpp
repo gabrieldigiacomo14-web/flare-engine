@@ -96,7 +96,9 @@ namespace {
 	void copyStretched(SDLHardwareImage* src, SDLHardwareImage* dest) {
 		SDL_Texture* previous_target = SDL_GetRenderTarget(src->renderer);
 		SDL_SetRenderTarget(src->renderer, dest->surface);
+		SDL_SetTextureBlendMode(src->surface, SDL_BLENDMODE_NONE);
 		SDL_RenderCopyEx(src->renderer, src->surface, NULL, NULL, 0, NULL, SDL_FLIP_NONE);
+		SDL_SetTextureBlendMode(src->surface, SDL_BLENDMODE_BLEND);
 		SDL_SetRenderTarget(src->renderer, previous_target);
 	}
 }

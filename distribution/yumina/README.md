@@ -1,4 +1,7 @@
-# Flare: Empyrean Campaign in a Yumina card
+# Unskied: Flare: Empyrean Campaign in a Yumina card
+
+The card is called **Unskied**. It is the Empyrean Campaign of [Flare](https://flarerpg.org) under a name of its own, made
+without the Flare team. The credits in the game and in the card name Flare and its authors.
 
 The real engine (this repository, compiled to WebAssembly) with the real game data (`flare-game`), running inside a
 [Yumina](https://yumina.io) card. Rules, maps, quests, enemies, powers, items, animations and sounds are not
@@ -19,7 +22,11 @@ re-created: they are the same code and the same files as the desktop game.
 - **First start** suggests the player's Yumina language instead of English.
 - **Settings** that a browser decides itself are hidden: renderer, hardware surfaces, V-sync and threaded loading.
 - Changing the language or the mods can restart the engine, because other fonts have to be downloaded.
-- On phones the engine's own touch controls are switched on, as in the Android version.
+- **Name**: the title screen has its own logo (`branding/`, drawn by `branding/render.mjs`). `tools/pack_assets.py` adds the
+  files in `branding/mods` to the mods of the same name. To change the name, edit `branding/logo.svg` and `card/screens.tsx`.
+- **Touch controls** are switched on for phones, as in the Android version, but the movement stick floats: it appears
+  where a thumb touches the left half of the screen and goes away with it. A touch there that does not move is a tap, so
+  people and items can still be tapped. Steering and attacking work at the same time, with two fingers.
 
 ## Build
 
@@ -38,5 +45,5 @@ imitates Yumina's sandbox.
 ## Licences
 
 The engine and everything in this folder are GPL-3.0-or-later. The game's art and data are CC-BY-SA 3.0, by the authors
-listed in `flare-game/CREDITS.txt`; the converted pictures are under the same licence. Fonts are under the SIL Open Font
+listed in `flare-game/CREDITS.txt`; the converted pictures and the logo in `branding/` are under the same licence. Fonts are under the SIL Open Font
 License 1.1. The card shows the credits and offers the licence texts and the engine changes as a download.
