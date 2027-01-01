@@ -2,17 +2,20 @@
 export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /* Returns load(name): three downloads at a time, one per name. Yumina gives up waiting after 30 seconds while the
-   browser goes on downloading into its cache, so "timed out" is asked again many times, other failures twice. */
-export function packLoader(packs, getApi) {
+   browser goes on downloading into its cache, so "timed out" is asked again many times, other failures twice.
+   The "flare-packs" variable lists the files: { name: "@asset:id" }. Yumina downloads every file that is named in a
+   card's code as soon as the card opens, and this game must only download what the player's map needs. */
+export function packLoader(getApi) {
   var loads = {}, free = 3, queue = [];
   async function turn(work) {
     if (free) free--; else await new Promise((go) => queue.push(go));
     try { return await work(); } finally { if (queue.length) queue.shift()(); else free++; }
   }
   async function download(name) {
+    var file = (getApi().variables["flare-packs"] || {})[name];
     var tries = 3, patience = 20, answer = { error: "not part of this card" };
-    while (packs[name] && tries && patience) {
-      answer = await turn(() => getApi().fetchAsset(packs[name])).catch((e) => ({ error: String(e) }));
+    while (file && tries && patience) {
+      answer = await turn(() => getApi().fetchAsset(file)).catch((e) => ({ error: String(e) }));
       if (answer.ok) return answer.bytes;
       if (/timed out/.test(answer.error)) patience--;
       else if (--tries) await wait(tries === 2 ? 1500 : 5000);

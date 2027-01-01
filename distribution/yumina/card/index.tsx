@@ -5,11 +5,6 @@ import { CSS } from "./style";
 import { Menu, TitleScreen } from "./screens";
 import { openEngine, packLoader, saveKeeper, wait } from "./packs";
 
-var PACKS = {
-  engine: "@asset:00000000-0000-0000-0000-000000000000",
-  base: "@asset:00000000-0000-0000-0000-000000000000",
-};
-
 /* While the game has the keyboard, the browser must not act on these (focus, scrolling, full screen, reload, and
    bookmarks or find for Ctrl with a game key). Other shortcuts, F11 and F12 stay with the browser. */
 var GAME_KEYS = /^(Tab|Escape|Arrow\w+|Page\w+|Home|End|Backspace|Alt|ContextMenu|F[5-8])$/;
@@ -37,7 +32,7 @@ export default function FlareCard() {
   var [typing, setTyping] = React.useState(null);     // text field for touch keyboards: { value, max }
   var root = React.useRef(null), stage = React.useRef(null), canvas = React.useRef(null), kit = React.useRef(null);
   if (!kit.current) kit.current = {
-    load: packLoader(PACKS, now), saves: saveKeeper(now, setNote), run: {}, held: {}, opened: false, warnedAt: 0,
+    load: packLoader(now), saves: saveKeeper(now, setNote), run: {}, held: {}, opened: false, warnedAt: 0,
     touch: matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches,
   };
   var my = kit.current; // what must survive a re-render; my.run is the running engine

@@ -80,16 +80,15 @@ export function fakeId(name) {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
-/** The card's files with PACKS filled in: ids = { packName: assetId }. */
-export function cardFiles(ids) {
+/** The card's files. */
+export function cardFiles() {
   const files = {};
   for (const name of fs.readdirSync(CARD).filter((f) => /\.tsx?$/.test(f))) files[name] = fs.readFileSync(path.join(CARD, name), "utf8");
-  const table = Object.entries(ids).map(([name, id]) => `  ${JSON.stringify(name)}: "@asset:${id}",\n`).join("");
-  const filled = files["index.tsx"].replace(/var PACKS = \{[\s\S]*?\n\};/, () => `var PACKS = {\n${table}};`);
-  if (!filled.includes(table)) throw new Error("index.tsx has no PACKS table");
-  files["index.tsx"] = filled;
   return files;
 }
+
+/** The value of the "flare-packs" variable: ids = { packName: assetId }. */
+export const packTable = (ids) => Object.fromEntries(Object.entries(ids).map(([name, id]) => [name, "@asset:" + id]));
 
 /** Yumina's own compiler (Sucrase plus its bundler), from its built packages/shared. */
 export async function compileCard(files) {

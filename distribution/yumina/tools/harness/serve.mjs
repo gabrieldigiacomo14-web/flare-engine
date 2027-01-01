@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { YUMINA, cardFiles, compileCard, fakeId, packList, realPacksReady } from "./lib.mjs";
+import { YUMINA, cardFiles, compileCard, fakeId, packList, packTable, realPacksReady } from "./lib.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.argv[2] || 8137);
@@ -69,8 +69,8 @@ http.createServer(async (req, res) => {
     if (url.pathname === "/sandbox/index.html") return send(200, "text/html; charset=utf-8", frameHtml(), { "Content-Security-Policy": policy });
     if (url.pathname === "/card.json") {
       const ids = Object.fromEntries(Object.keys(packList(fake)).map((name) => [name, fakeId(name)]));
-      const files = cardFiles(ids);
-      return send(200, "application/json", JSON.stringify({ files, ids, fake, ...(await compileCard(files)) }));
+      const files = cardFiles();
+      return send(200, "application/json", JSON.stringify({ files, packs: packTable(ids), fake, ...(await compileCard(files)) }));
     }
     const match = /^\/cdn\/([0-9a-f-]{36})\/original$/.exec(url.pathname);
     if (match) {

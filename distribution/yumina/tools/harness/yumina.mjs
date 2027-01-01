@@ -1,7 +1,7 @@
 // Puts the card in a real Yumina running on this computer and prints its address.
 // Usage: node yumina.mjs [http://127.0.0.1:3000] [--fake] [--world ID]      (see README.md)
 // With --world ID only the card's code is replaced, the packs stay.
-import { cardFiles, packList, realPacksReady } from "./lib.mjs";
+import { cardFiles, packList, packTable, realPacksReady } from "./lib.mjs";
 
 const args = process.argv.slice(2);
 const origin = (args.find((a) => /^http/.test(a)) || "http://127.0.0.1:3000").replace(/\/$/, "");
@@ -18,12 +18,15 @@ async function call(method, path, body) {
   return JSON.parse(text).data;
 }
 
-/** Everything the card needs from its world. assetLoading: without it Yumina starts downloading every pack at once. */
-function schema(files) {
+/** Everything the card needs from its world. */
+function schema(files, ids) {
   return {
     version: "21.0.0", name: "Flare: Empyrean Campaign", description: "", author: "", entries: [], rules: [], components: [], audioTracks: [], customUI: [],
-    variables: [{ id: "flare-saves", name: "Saved games", type: "json", defaultValue: {}, persist: "player", aiAccess: "none" }],
-    rootComponent: { id: "flare", name: "Flare", entryFile: "index.tsx", assetLoading: "on-demand", files, updatedAt: new Date().toISOString() },
+    variables: [
+      { id: "flare-saves", name: "Saved games", type: "json", defaultValue: {}, persist: "player", aiAccess: "none" },
+      { id: "flare-packs", name: "Game files", type: "json", defaultValue: packTable(ids), aiAccess: "none" },
+    ],
+    rootComponent: { id: "flare", name: "Flare", entryFile: "index.tsx", files, updatedAt: new Date().toISOString() },
     settings: { maxTokens: 12000, maxContext: 200000, temperature: 1, playerName: "User" },
   };
 }
@@ -46,6 +49,6 @@ for (const [name, pack] of Object.entries(packList(fake))) {
   ids[name] = (await call("POST", `/api/worlds/${worldId}/assets`, { key, filename: pack.file, type, mimeType: contentType, sizeBytes: bytes.length })).id;
   console.log("uploaded", name, bytes.length);
 }
-await call("PATCH", `/api/worlds/${worldId}`, { schema: schema(cardFiles(ids)) });
+await call("PATCH", `/api/worlds/${worldId}`, { schema: schema(cardFiles(), ids) });
 const session = await call("POST", "/api/sessions", { worldId });
 console.log(JSON.stringify({ worldId, session: session.id, play: `${origin}/app/chat/${session.id}` }, null, 1));

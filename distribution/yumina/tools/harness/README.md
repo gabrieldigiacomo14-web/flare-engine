@@ -62,6 +62,7 @@ The first visit asks how to open the world: add `{"wait":5000},{"clickhost":"Win
 
 What the world needs besides the card's files (`schema()` in `yumina.mjs`):
 
-- `rootComponent.assetLoading: "on-demand"`. Without it Yumina starts downloading the packs named in the card as soon as the
-  page opens.
+- The variable `flare-packs`: `type: "json"`, `aiAccess: "none"`, and as its default value the uploaded files by pack name,
+  `{"engine": "@asset:…", "base": "@asset:…", …}`. They are not in the code because Yumina downloads every file named there
+  as soon as the page opens. A chat keeps the list it was started with.
 - The variable `flare-saves`: `type: "json"`, `defaultValue: {}`, `persist: "player"`, `aiAccess: "none"`.
