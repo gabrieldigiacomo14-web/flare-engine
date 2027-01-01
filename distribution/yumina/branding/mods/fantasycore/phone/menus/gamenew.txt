@@ -14,11 +14,11 @@ random_class=true
 button_permadeath=72,414
 permadeath_label=140,440,left,center
 
-classlist_label=712,12,center,top
-class_list=484,44
+classlist_label=672,12,center,top
+class_list=444,44
 show_classlist=true
 classlist_height=3
-class_tip=484,212
+class_tip=444,212
 show_class_tip=true
 
 button_exit=230,234,center
