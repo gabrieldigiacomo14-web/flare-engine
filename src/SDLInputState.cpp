@@ -47,8 +47,6 @@ SDLInputState::SDLInputState(void)
 	, resize_cooldown()
 	, joystick_init(false)
 	, text_input(false)
-	, stick_held(false)
-	, stick_finger(0)
 	, gamepad(NULL)
 {
 	platform.setExitEventFilter();
@@ -405,9 +403,8 @@ void SDLInputState::handle() {
 			// Mobile touch events
 			// NOTE Should these be limited to mobile only?
 			case SDL_FINGERMOTION:
-				if (stick_held && event.tfinger.fingerId == stick_finger) {
-					if (menu)
-						menu->touch_controls->moveStick(touchPosition(event.tfinger));
+				if (menu && menu->touch_controls->holds(static_cast<long int>(event.tfinger.fingerId))) {
+					menu->touch_controls->move(static_cast<long int>(event.tfinger.fingerId), touchPosition(event.tfinger));
 				}
 				else if (settings->touchscreen) {
 					mode = MODE_TOUCHSCREEN;
@@ -432,11 +429,10 @@ void SDLInputState::handle() {
 				}
 				break;
 			case SDL_FINGERDOWN:
-				if (!stick_held && menu && menu->touch_controls->grabStick(touchPosition(event.tfinger))) {
+				// buttons of the touch controls are not clicks, and work while another finger leads the hero
+				if (menu && menu->touch_controls->press(static_cast<long int>(event.tfinger.fingerId), touchPosition(event.tfinger))) {
 					mode = MODE_TOUCHSCREEN;
 					curs->show_cursor = false;
-					stick_held = true;
-					stick_finger = event.tfinger.fingerId;
 				}
 				else if (settings->touchscreen) {
 					mode = MODE_TOUCHSCREEN;
@@ -455,10 +451,8 @@ void SDLInputState::handle() {
 				}
 				break;
 			case SDL_FINGERUP:
-				if (stick_held && event.tfinger.fingerId == stick_finger) {
-					stick_held = false;
-					if (menu)
-						menu->touch_controls->releaseStick();
+				if (menu && menu->touch_controls->holds(static_cast<long int>(event.tfinger.fingerId))) {
+					menu->touch_controls->release(static_cast<long int>(event.tfinger.fingerId));
 				}
 				else if (settings->touchscreen) {
 					// MAIN1 might have been set to un-press from a SDL_MOUSEBUTTONUP event
@@ -836,7 +830,7 @@ std::string SDLInputState::getMovementString() {
 	std::string output = "[";
 
 	if (inpt->usingTouchscreen()) {
-		output += msg->get("Touch control D-Pad");
+		output += msg->get("Tap");
 	}
 	else if (settings->enable_joystick) {
 		output += getGamepadBindingString(Input::LEFT) +  "/";
@@ -844,8 +838,8 @@ std::string SDLInputState::getMovementString() {
 		output += getGamepadBindingString(Input::UP) + "/";
 		output += getGamepadBindingString(Input::DOWN);
 	}
-	else if (settings->mouse_move) {
-		output += (settings->mouse_move_swap ? getBindingString(Input::MAIN2) : getBindingString(Input::MAIN1));
+	else if (usingMouseMove()) {
+		output += (usingMouseMoveSwap() ? getBindingString(Input::MAIN2) : getBindingString(Input::MAIN1));
 	}
 	else {
 		output += getBindingString(Input::LEFT) + "/";

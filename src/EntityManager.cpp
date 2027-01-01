@@ -383,7 +383,7 @@ void EntityManager::logic() {
 	}
 }
 
-Entity* EntityManager::entityFocus(const Point& mouse, const FPoint& cam, bool alive_only) {
+Entity* EntityManager::entityFocus(const Point& mouse, const FPoint& cam, bool alive_only, int margin) {
 	Point p;
 	Rect r;
 
@@ -401,6 +401,10 @@ Entity* EntityManager::entityFocus(const Point& mouse, const FPoint& cam, bool a
 		}
 
 		Rect render_bounds = entities[i]->getRenderBounds(cam);
+		render_bounds.x -= margin;
+		render_bounds.y -= margin;
+		render_bounds.w += margin * 2;
+		render_bounds.h += margin * 2;
 		if (Utils::isWithinRect(render_bounds, mouse)) {
 			render_bounds_center.x = static_cast<float>(render_bounds.x) + (static_cast<float>(render_bounds.w)/2);
 			render_bounds_center.y = static_cast<float>(render_bounds.y) + (static_cast<float>(render_bounds.h)/2);
@@ -438,6 +442,32 @@ Entity* EntityManager::getNearestEntity(const FPoint& pos, bool get_corpse, floa
 
 	if (!saved_distance && best_distance > max_range)
 		nearest = NULL;
+
+	return nearest;
+}
+
+/**
+ * The nearest enemy that can be seen from this position and is on the screen
+ */
+Entity* EntityManager::getNearestFoe(const FPoint& pos) {
+	Entity* nearest = NULL;
+	float best_distance = std::numeric_limits<float>::max();
+	const Rect screen(0, 0, settings->world_w, settings->world_h);
+
+	for (size_t i = 0; i < entities.size(); ++i) {
+		const StatBlock& e = entities[i]->stats;
+		if (e.hero_ally || !e.alive || e.hp <= 0 || e.cur_state == StatBlock::ENTITY_DEAD || e.cur_state == StatBlock::ENTITY_CRITDEAD)
+			continue;
+
+		float distance = Utils::calcDist(pos, e.pos);
+		if (distance >= best_distance || !Utils::isWithinRect(screen, Utils::mapToScreen(e.pos.x, e.pos.y, mapr->cam.pos.x, mapr->cam.pos.y)))
+			continue;
+
+		if (mapr->collider.lineOfSight(pos.x, pos.y, e.pos.x, e.pos.y)) {
+			best_distance = distance;
+			nearest = entities[i];
+		}
+	}
 
 	return nearest;
 }

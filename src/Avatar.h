@@ -97,6 +97,16 @@ private:
 	FPoint mm_target;
 	FPoint mm_target_desired;
 
+	// touch screens: a tap is enough to walk somewhere, and the buttons of the powers choose their target by themselves
+	FPoint getReachable(const FPoint& target);
+	void stopWalking();
+	bool touch_walking; // on the way to mm_target_desired
+	FPoint touch_walk_pos; // where the hero was when touch_walk_timer started
+	Timer touch_walk_timer; // gives up if the hero does not get any further
+	Point touch_finger;
+	bool touch_approach; // mm_slot was chosen with its button, and not by touching an enemy
+	bool touch_attacked;
+
 	bool isDroppedToLowHp();
 
 	std::vector<PowerID> power_cooldown_ids;
@@ -140,6 +150,12 @@ public:
 	bool isNearMMtarget();
 	void setDesiredMMTarget(FPoint& target);
 
+	bool isTouchWalking() { return touch_walking || mm_target_object == MM_TARGET_EVENT || mm_target_object == MM_TARGET_LOOT; }
+	FPoint& getTouchTarget() { return mm_target_desired; }
+	Entity* getTouchFoe();
+	bool approach(Entity* foe, unsigned slot, PowerID power_index);
+	void touchPowerUsed(unsigned slot);
+
 	std::queue<std::pair<std::string, int> > log_msg;
 
 	std::string attack_anim;
@@ -174,6 +190,7 @@ public:
 	int feet_index;
 	int mm_target_object;
 	FPoint mm_target_object_pos;
+	unsigned mm_slot; // touch screens: the power that is used when mm_target_object is an enemy and close enough
 	bool block_xp_gain;
 
 	std::vector<ActionData> action_queue;

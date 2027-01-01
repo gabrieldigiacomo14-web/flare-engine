@@ -15,225 +15,280 @@ You should have received a copy of the GNU General Public License along with
 FLARE.  If not, see http://www.gnu.org/licenses/
 */
 
-#include "Avatar.h"
+#include "EngineSettings.h"
 #include "InputState.h"
+#include "Avatar.h"
 #include "MenuActionBar.h"
-#include "MenuExit.h"
-#include "MenuGameOver.h"
 #include "MenuManager.h"
-#include "MenuNumPicker.h"
 #include "MenuTouchControls.h"
-#include "Platform.h"
 #include "RenderDevice.h"
 #include "Settings.h"
 #include "SharedGameResources.h"
 #include "SharedResources.h"
+#include "WidgetSlot.h"
 
 MenuTouchControls::MenuTouchControls()
 	: Menu()
-	, stick_base(NULL)
-	, stick_knob(NULL)
-	, loaded_radius(0)
-	, move_radius(0)
-	, move_deadzone(0)
-	, move_center(0,0)
-	, move_finger()
-	, move_align(Utils::ALIGN_BOTTOMLEFT)
-	, move_direction(-1)
-	, stick_held(false)
-	, stick_steering(false)
-	, main1_center(0,0)
-	, main1_align(Utils::ALIGN_BOTTOMRIGHT)
-	, main2_center(0,0)
-	, main2_align(Utils::ALIGN_BOTTOMRIGHT)
+	, round_button(loadPicture("images/menus/touch_button.png"))
+	, menu_button(loadPicture("images/menus/touch_menu.png"))
+	, menu_icons(loadPicture("images/menus/actionbar_trim.png"))
 	, prev_touch_scale(settings->touch_scale)
 {
-	visible = true;
+	visible = false;
+
+	// A thumb at the lower right corner reaches the main attack first, then the other attack and the two potions of a new hero.
+	// Further powers go around these. Their places do not depend on which of the slots are filled.
+	addSlot(MenuActionBar::SLOT_MAIN1, -92, -92, 68);
+	addSlot(MenuActionBar::SLOT_MAIN2, -214, -62, 46);
+	addSlot(0, -190, -160, 39);
+	addSlot(1, -106, -216, 39);
+	addSlot(2, -306, -48, 37);
+	addSlot(3, -296, -134, 37);
+	addSlot(4, -256, -212, 37);
+	addSlot(5, -192, -274, 37);
+	addSlot(6, -110, -304, 37);
+	addSlot(7, -390, -48, 37);
+	addSlot(8, -382, -134, 37);
+	addSlot(9, -344, -216, 37);
+
+	for (int i = 0; i < MenuActionBar::MENU_COUNT; ++i) {
+		Button button = Button();
+		button.slot = -1;
+		button.menu = i;
+		button.offset.x = 48 + i * 76;
+		button.offset.y = -48;
+		button.size = 36;
+		buttons.push_back(button);
+	}
+
 	align();
 }
 
-void MenuTouchControls::alignInput(Point& center, const Point& center_base, const int radius, const int _align) {
-	Rect input_rect;
-	input_rect.x = center_base.x - radius;
-	input_rect.y = center_base.y - radius;
-	input_rect.w = input_rect.h = radius;
-
-	Utils::alignToScreenEdge(_align, &input_rect);
-	center.x = input_rect.x + radius;
-	center.y = input_rect.y + radius;
+void MenuTouchControls::addSlot(int slot, int x, int y, int radius) {
+	Button button = Button();
+	button.slot = slot;
+	button.menu = -1;
+	button.offset.x = x;
+	button.offset.y = y;
+	button.size = radius;
+	buttons.push_back(button);
 }
 
-void MenuTouchControls::align() {
-	move_radius = static_cast<int>(static_cast<float>(std::min(settings->view_w, settings->view_h)) / 7.f * settings->touch_scale);
-	move_deadzone = move_radius / 4;
-	move_center_base.x = move_radius + (move_radius * 3) / 4;
-	move_center_base.y = -(settings->view_h / 5);
-
-	// Only when the size is another one. The web build repeats a frame that loads something, and with it this function.
-	if (loaded_radius != move_radius) {
-		loaded_radius = move_radius;
-		delete stick_base;
-		delete stick_knob;
-		stick_base = loadRound("images/menus/touch_stick.png", move_radius * 2);
-		stick_knob = loadRound("images/menus/touch_knob.png", move_radius);
-	}
-
-	main1_radius = static_cast<int>(settings->view_h / 6 * settings->touch_scale);
-	main1_center_base.x = -main1_radius - static_cast<int>((settings->view_h / 4) * settings->touch_scale);
-	main1_center_base.y = static_cast<int>((settings->view_h / 8) * settings->touch_scale * -1);
-
-	main2_radius = static_cast<int>(settings->view_h / 6 * settings->touch_scale);
-	main2_center_base.x = 0;
-	main2_center_base.y = static_cast<int>((settings->view_h / 6) * settings->touch_scale * -1);
-
-	radius_padding = static_cast<int>(settings->view_h / 20 * settings->touch_scale);
-
-	alignInput(move_center, move_center_base, move_radius, move_align);
-	alignInput(main1_center, main1_center_base, main1_radius, main1_align);
-	alignInput(main2_center, main2_center_base, main2_radius, main2_align);
-}
-
-Sprite* MenuTouchControls::loadRound(const std::string& filename, const int size) {
+Sprite* MenuTouchControls::loadPicture(const std::string& filename) {
 	Image *graphics = render_device->loadImage(filename, RenderDevice::ERROR_NORMAL);
 	if (!graphics)
 		return NULL;
 
-	Image *scaled = graphics->resize(size, size); // this also releases the original, if it succeeds
-	if (!scaled)
-		scaled = graphics;
-
-	Sprite *sprite = scaled->createSprite();
-	scaled->unref();
+	Sprite *sprite = graphics->createSprite();
+	graphics->unref();
 	return sprite;
 }
 
-bool MenuTouchControls::grabStick(const Point& p) {
-	if (!settings->touchscreen || settings->mouse_move || !pc->stats.alive)
+// The web build repeats a frame that loads something, and with it this function. So nothing can be loaded here.
+void MenuTouchControls::align() {
+	float scale = settings->touch_scale * static_cast<float>(eset->resolutions.icon_size) / 64.f;
+
+	for (size_t i = 0; i < buttons.size(); ++i) {
+		Button& button = buttons[i];
+		button.center.x = static_cast<int>(static_cast<float>(button.offset.x) * scale) + (button.offset.x < 0 ? settings->view_w : 0);
+		button.center.y = static_cast<int>(static_cast<float>(button.offset.y) * scale) + settings->view_h;
+		button.radius = static_cast<int>(static_cast<float>(button.size) * scale);
+	}
+}
+
+bool MenuTouchControls::isShown(const Button& button) {
+	if (button.menu != -1)
+		return menu->act->menus[button.menu]->enabled;
+
+	unsigned slot = static_cast<unsigned>(button.slot);
+	return slot < menu->act->slots_count && menu->act->slots[slot] && menu->act->hotkeys[slot] != 0;
+}
+
+/**
+ * The button at this position. Round ones also count a little beyond their edge, as fingers are not precise.
+ */
+int MenuTouchControls::findButton(const Point& p) {
+	int found = -1;
+	float best = 0;
+
+	for (size_t i = 0; i < buttons.size(); ++i) {
+		const Button& button = buttons[i];
+		if (!isShown(button))
+			continue;
+
+		float beyond;
+		if (button.menu != -1)
+			beyond = static_cast<float>(std::max(abs(p.x - button.center.x), abs(p.y - button.center.y)) - button.radius);
+		else
+			beyond = Utils::calcDist(FPoint(p), FPoint(button.center)) - static_cast<float>(button.radius);
+
+		if (beyond <= 6.f && (found == -1 || beyond < best)) {
+			found = static_cast<int>(i);
+			best = beyond;
+		}
+	}
+
+	return found;
+}
+
+bool MenuTouchControls::press(long int id, const Point& p) {
+	if (!visible || !settings->touchscreen)
 		return false;
 
-	if (menu->menus_open || menu->pause || menu->exit->visible || menu->game_over->visible || menu->num_picker->visible)
+	int index = findButton(p);
+	if (index == -1)
 		return false;
 
-	// on the ring or close to it, but not on anything that has its own use there
-	FPoint pos(p);
-	if (!Utils::isWithinRadius(FPoint(move_center), static_cast<float>(move_radius) * 1.5f, pos) || menu->act->isWithinSlots(p) || menu->act->isWithinMenus(p))
-		return false;
-	if (Utils::isWithinRadius(FPoint(main1_center), static_cast<float>(main1_radius), pos) || Utils::isWithinRadius(FPoint(main2_center), static_cast<float>(main2_radius), pos))
-		return false;
+	Finger finger;
+	finger.id = id;
+	finger.button = static_cast<size_t>(index);
+	fingers.push_back(finger);
 
-	// this touch chooses the target of a power
-	if (menu->act->isAiming())
-		return false;
+	buttons[index].fingers++;
+	if (buttons[index].slot != -1)
+		buttons[index].waiting = settings->max_frames_per_sec / 2;
 
-	stick_held = true;
-	move_finger = pos;
-	move_direction = -1;
 	return true;
 }
 
-void MenuTouchControls::moveStick(const Point& p) {
-	if (stick_held)
-		move_finger = FPoint(p);
+void MenuTouchControls::move(long int id, const Point& p) {
+	// a menu does not open if the finger leaves its button
+	for (size_t i = 0; i < fingers.size(); ++i) {
+		if (fingers[i].id == id && buttons[fingers[i].button].menu != -1 && findButton(p) != static_cast<int>(fingers[i].button)) {
+			buttons[fingers[i].button].fingers = 0;
+		}
+	}
 }
 
-void MenuTouchControls::releaseStick() {
-	stick_held = false;
+void MenuTouchControls::release(long int id) {
+	for (size_t i = 0; i < fingers.size(); ++i) {
+		if (fingers[i].id != id)
+			continue;
+
+		Button& button = buttons[fingers[i].button];
+		if (button.fingers > 0) {
+			button.fingers--;
+			if (button.menu != -1 && visible)
+				button.tapped = true;
+		}
+		fingers.erase(fingers.begin() + i);
+		return;
+	}
+}
+
+bool MenuTouchControls::holds(long int id) {
+	for (size_t i = 0; i < fingers.size(); ++i) {
+		if (fingers[i].id == id)
+			return true;
+	}
+	return false;
+}
+
+MenuTouchControls::Button* MenuTouchControls::getSlotButton(unsigned slot) {
+	for (size_t i = 0; i < buttons.size(); ++i) {
+		if (buttons[i].slot == static_cast<int>(slot))
+			return &buttons[i];
+	}
+	return NULL;
+}
+
+bool MenuTouchControls::isSlotHeld(unsigned slot) {
+	Button* button = getSlotButton(slot);
+	return visible && button && button->fingers > 0;
+}
+
+bool MenuTouchControls::isSlotWanted(unsigned slot, bool repeats) {
+	Button* button = getSlotButton(slot);
+	return visible && button && (button->waiting > 0 || (repeats && button->fingers > 0));
+}
+
+void MenuTouchControls::slotUsed(unsigned slot) {
+	Button* button = getSlotButton(slot);
+	if (button)
+		button->waiting = 0;
+}
+
+bool MenuTouchControls::takeMenuTap(int index) {
+	for (size_t i = 0; i < buttons.size(); ++i) {
+		if (buttons[i].menu == index && buttons[i].tapped) {
+			buttons[i].tapped = false;
+			return true;
+		}
+	}
+	return false;
 }
 
 void MenuTouchControls::logic() {
-	if (stick_steering) {
-		inpt->pressing[Input::LEFT] = inpt->pressing[Input::RIGHT] = inpt->pressing[Input::UP] = inpt->pressing[Input::DOWN] = false;
-		stick_steering = false;
-	}
-
-	if (!visible || !settings->touchscreen || settings->mouse_move)
-		return;
-
 	// update scaling from settings
 	if (settings->touch_scale != prev_touch_scale) {
 		align();
 		prev_touch_scale = settings->touch_scale;
 	}
 
-	inpt->pressing[Input::LEFT] = inpt->pressing[Input::RIGHT] = inpt->pressing[Input::UP] = inpt->pressing[Input::DOWN] = false;
-	inpt->pressing[Input::MAIN2] = false;
+	for (size_t i = 0; i < buttons.size(); ++i) {
+		if (!visible)
+			buttons[i].fingers = buttons[i].waiting = 0;
+		else if (buttons[i].waiting > 0)
+			buttons[i].waiting--;
 
-	FPoint center(move_center);
-	if (stick_held && Utils::calcDist(center, move_finger) > static_cast<float>(move_deadzone)) {
-		// in steps of 45 degrees. A direction is kept a little beyond its edge, so that the hero does not waver there.
-		float turn = atan2f(move_finger.y - center.y, move_finger.x - center.x) / static_cast<float>(M_PI) * 4.f;
-		float off = fabsf(turn - static_cast<float>(move_direction));
-		if (move_direction == -1 || std::min(off, 8.f - off) > 0.6f)
-			move_direction = (static_cast<int>(floorf(turn + 0.5f)) + 8) % 8;
-
-		inpt->pressing[Input::RIGHT] = (move_direction == 7 || move_direction <= 1);
-		inpt->pressing[Input::DOWN] = (move_direction >= 1 && move_direction <= 3);
-		inpt->pressing[Input::LEFT] = (move_direction >= 3 && move_direction <= 5);
-		inpt->pressing[Input::UP] = (move_direction >= 5);
-		stick_steering = true;
-	}
-	else {
-		move_direction = -1;
-	}
-
-	FPoint m2_center(static_cast<float>(main2_center.x), static_cast<float>(main2_center.y));
-	FPoint mouse(static_cast<float>(inpt->mouse.x), static_cast<float>(inpt->mouse.y));
-
-	// checking for MAIN1 is redundant, as the touch event itself triggers that
-
-	if (inpt->pressing[Input::MAIN1] && Utils::isWithinRadius(m2_center, static_cast<float>(main2_radius), mouse)) {
-		inpt->pressing[Input::MAIN2] = true;
+		buttons[i].tapped = buttons[i].tapped && visible;
 	}
 }
 
-bool MenuTouchControls::checkAllowMain1() {
-	if (!visible || !settings->touchscreen || settings->mouse_move)
-		return false;
-
-	FPoint m1_center(static_cast<float>(main1_center.x), static_cast<float>(main1_center.y));
-	FPoint mouse(static_cast<float>(inpt->mouse.x), static_cast<float>(inpt->mouse.y));
-
-	return Utils::isWithinRadius(m1_center, static_cast<float>(main1_radius), mouse);
-}
-
-void MenuTouchControls::renderInput(const Point& center, const int radius, const Color& color) {
-	render_device->drawEllipse(center.x - radius, center.y - radius, center.x + radius, center.y + radius, color, 15);
-}
-
-void MenuTouchControls::renderStick() {
-	if (!stick_base || !stick_knob)
+void MenuTouchControls::renderPicture(Sprite* picture, const Button& button) {
+	if (!picture)
 		return;
 
-	// the knob goes with the finger, but not beyond the ring
-	FPoint knob(move_center);
-	if (stick_held) {
-		float reach = static_cast<float>(move_radius - move_radius / 2);
-		float distance = Utils::calcDist(knob, move_finger);
-		float part = (distance > reach) ? reach / distance : 1.f;
-		knob.x += (move_finger.x - knob.x) * part;
-		knob.y += (move_finger.y - knob.y) * part;
-	}
-
-	stick_base->alpha_mod = stick_knob->alpha_mod = (stick_held ? 255 : 170);
-	stick_base->setDest(move_center.x - move_radius, move_center.y - move_radius);
-	stick_knob->setDest(static_cast<int>(knob.x) - move_radius / 2, static_cast<int>(knob.y) - move_radius / 2);
-	render_device->render(stick_base);
-	render_device->render(stick_knob);
+	int size = picture->getGraphicsWidth();
+	if (button.fingers > 0)
+		picture->color_mod = Color(255, 255, 255);
+	else
+		picture->color_mod = Color(208, 208, 208);
+	picture->setDest(0, 0);
+	render_device->setDrawScale(static_cast<float>(button.radius * 2) / static_cast<float>(size), Point(size / 2, size / 2), button.center);
+	render_device->render(picture);
 }
 
 void MenuTouchControls::render() {
-	if (!visible || !settings->touchscreen || settings->mouse_move)
+	if (!visible || !settings->touchscreen || !settings->show_hud)
 		return;
 
-	Color color_normal(255,255,255,255);
+	const int icon_size = eset->resolutions.icon_size;
 
-	renderStick();
-	renderInput(main1_center, main1_radius - radius_padding, color_normal);
-	renderInput(main2_center, main2_radius - radius_padding, color_normal);
+	for (size_t i = 0; i < buttons.size(); ++i) {
+		const Button& button = buttons[i];
+		if (!isShown(button))
+			continue;
+
+		WidgetSlot *slot = (button.menu != -1) ? menu->act->menus[button.menu] : menu->act->slots[button.slot];
+		Point slot_center(slot->pos.x + icon_size / 2, slot->pos.y + icon_size / 2);
+
+		if (button.menu != -1) {
+			renderPicture(menu_button, button);
+
+			// the pictures of these buttons are part of the action bar
+			render_device->setDrawScale(static_cast<float>(button.radius * 2 - 8) / static_cast<float>(icon_size), slot_center, button.center);
+			if (menu_icons) {
+				menu_icons->setClip(slot->pos_base.x, slot->pos_base.y, icon_size, icon_size);
+				menu_icons->setDest(slot->pos.x, slot->pos.y);
+				render_device->render(menu_icons);
+			}
+			slot->highlight = menu->act->requires_attention[button.menu];
+		}
+		else {
+			renderPicture(round_button, button);
+			render_device->setDrawScale(static_cast<float>(button.radius) * 1.14f / static_cast<float>(icon_size), slot_center, button.center);
+			slot->show_disabled_overlay = true;
+			slot->highlight = (menu->act->twostep_slot == button.slot); // the next touch chooses the place for this power
+		}
+		slot->render();
+	}
+
+	render_device->setDrawScale(1.f, Point(), Point());
 }
 
 MenuTouchControls::~MenuTouchControls() {
-	delete stick_base;
-	delete stick_knob;
+	delete round_button;
+	delete menu_button;
+	delete menu_icons;
 }
-

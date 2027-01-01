@@ -143,6 +143,8 @@ namespace Utils {
 	extern std::string LOG_PATH;
 	extern std::queue<std::pair<SDL_LogPriority, std::string> > LOG_MSG;
 
+	Point viewToWorld(const Point& p);
+	Point worldToView(const Point& p);
 	FPoint screenToMap(int x, int y, float camx, float camy);
 	Point mapToScreen(float x, float y, float camx, float camy);
 	FPoint calcVector(const FPoint& pos, int direction, float dist);

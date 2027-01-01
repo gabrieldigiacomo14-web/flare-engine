@@ -54,6 +54,7 @@ public:
 
 	SDL_Renderer *renderer;
 	SDL_Texture *surface;
+	float density; // pixels of the texture for each pixel of the image
 
 	SDL_Surface *pixel_batch_surface;
 	int pixel_batch_type;
@@ -85,6 +86,9 @@ public:
 	void drawRectangle(const Point& p0, const Point& p1, const Color& color);
 	void blankScreen();
 	void commitFrame();
+	void beginWorld();
+	void endWorld();
+	float getDensity() const { return density; }
 	void destroyContext();
 	void windowResize();
 	void setBackgroundColor(Color color);
@@ -106,10 +110,14 @@ protected:
 private:
 	void getWindowSize(short unsigned *screen_w, short unsigned *screen_h);
 	static int loadQueuedImage(void* data);
+	void setTarget();
 
 	SDL_Window *window;
 	SDL_Renderer *renderer;
 	SDL_Texture *texture;
+	float density; // pixels of the texture for each pixel of the view
+	SDL_Texture *world_texture; // the picture of the map, if it has another scale than the view
+	bool drawing_world;
 	SDL_Surface* titlebar_icon;
 	char* title;
 	Color background_color;

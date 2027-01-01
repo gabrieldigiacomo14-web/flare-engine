@@ -28,7 +28,11 @@ public:
 	SDLFontStyle();
 	~SDLFontStyle() {};
 
+	// Text is drawn with this many pixels for each pixel of the view. The size it has in the view stays the same.
+	void setDensity(float _density);
+
 	TTF_Font *ttfont;
+	float density;
 	bool use_default_style;
 };
 

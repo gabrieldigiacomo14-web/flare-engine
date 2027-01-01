@@ -918,7 +918,7 @@ void MenuManager::logic() {
 	menus_open = (inv->visible || pow->visible || chr->visible || questlog->visible || vendor->visible || talker->visible || book->visible || console_open);
 	pause = (eset->misc.menus_pause && menus_open) || exit->visible || console_open || book->visible;
 
-	touch_controls->visible = !menus_open && !exit->visible && inpt->usingTouchscreen();
+	touch_controls->visible = inpt->usingTouchscreen() && !menus_open && !exit->visible && !game_over->visible && pc->stats.alive;
 
 	if (pc->stats.alive && !inpt->usingMouse()) {
 		if (menus_open) {

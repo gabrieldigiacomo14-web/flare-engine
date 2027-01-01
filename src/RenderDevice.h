@@ -252,9 +252,20 @@ public:
 	void drawRectangleCorners(int csize, const Point& p0, const Point& p1, const Color& color);
 	void drawEllipse(int x0, int y0, int x1, int y1, const Color& color, float step);
 	virtual void windowResize() = 0;
+
+	/** What is drawn between these two is the map, see Settings::world_w */
+	virtual void beginWorld();
+	virtual void endWorld();
+
+	/** Sprites at the point "from" are drawn at the point "to" and bigger or smaller, until it is reset with a scale of 1 */
+	void setDrawScale(float scale, const Point& from, const Point& to);
+
+	/** Switches between the view for phones and the normal one. Does nothing on other devices. */
+	void setPhoneView(bool enable);
 	virtual void setBackgroundColor(Color color);
 	virtual void setFullscreen(bool enable_fullscreen);
 	virtual unsigned short getRefreshRate();
+	virtual float getDensity() const; // pixels that are drawn for each pixel of the view
 
 	bool reloadGraphics();
 
@@ -292,6 +303,10 @@ protected:
 
 	Rect m_clip;
 	Rect m_dest;
+
+	float draw_scale;
+	Point draw_from;
+	Point draw_to;
 
 	std::vector<QueuedImage> image_queue;
 	std::vector<Image*> image_queue_cleanup;

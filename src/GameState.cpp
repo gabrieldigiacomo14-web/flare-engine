@@ -37,6 +37,9 @@ GameState::GameState()
 	, loading_tip(new WidgetTooltip())
 {
 	loading_tip_buf.addText(msg->get("Loading..."));
+
+	// only GameStatePlay has something else to show on phones
+	render_device->setPhoneView(false);
 }
 
 GameState::GameState(const GameState& other) {

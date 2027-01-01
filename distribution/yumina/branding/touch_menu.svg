@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs><linearGradient id="rim" x2=".3" y2="1"><stop offset="0" stop-color="#fbeec6"/><stop offset=".5" stop-color="#cba75f"/><stop offset="1" stop-color="#7a5a2a"/></linearGradient></defs>
+  <rect x="6" y="6" width="148" height="148" rx="14" fill="#15100a" fill-opacity=".8" stroke="#120b04" stroke-opacity=".7" stroke-width="11"/>
+  <rect x="6" y="6" width="148" height="148" rx="14" fill="none" stroke="url(#rim)" stroke-width="5"/>
+</svg>

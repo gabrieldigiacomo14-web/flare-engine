@@ -153,7 +153,8 @@ void LootManager::renderTooltips(const FPoint& cam) {
 
 	Point dest;
 	bool tooltip_below = true;
-	Rect screen_rect(0, 0, settings->view_w, settings->view_h);
+	Rect screen_rect(0, 0, settings->world_w, settings->world_h);
+	Point mouse = Utils::viewToWorld(inpt->mouse);
 
 	std::vector<Loot>::iterator it;
 	for (it = loot.begin(); it != loot.end(); ) {
@@ -178,6 +179,7 @@ void LootManager::renderTooltips(const FPoint& cam) {
 
 			// adjust dest.y so that the tooltip floats above the item
 			dest.y -= eset->loot.tooltip_margin;
+			dest = Utils::worldToView(dest);
 
 			// set hitbox for mouse hover
 			Rect hover;
@@ -208,7 +210,7 @@ void LootManager::renderTooltips(const FPoint& cam) {
 			}
 
 			if (!default_visibility)
-				forced_visibility = Utils::isWithinRect(hover, inpt->mouse) || (inpt->pressing[Input::ALT] && settings->loot_tooltips != Settings::LOOT_TIPS_SHOW_ALL);
+				forced_visibility = Utils::isWithinRect(hover, mouse) || (inpt->pressing[Input::ALT] && settings->loot_tooltips != Settings::LOOT_TIPS_SHOW_ALL);
 
 			if (default_visibility || forced_visibility) {
 				it->tip_visible = true;
@@ -442,7 +444,7 @@ ItemStack LootManager::checkPickup(const Point& mouse, const FPoint& cam, const 
 
 	// check left mouse click
 	if (inpt->usingMouse()) {
-		Point mouse_pos = mouse;
+		Point mouse_pos = mouse; // in pixels of the map
 
 		// we may have targeted a once distant piece of loot while using mouse-move
 		// if so, we want to automatically interact with it without requiring any mouse clicks
@@ -472,7 +474,7 @@ ItemStack LootManager::checkPickup(const Point& mouse, const FPoint& cam, const 
 				r.w = eset->tileset.tile_w;
 				r.h = eset->tileset.tile_h;
 
-				if (it->tip_visible && Utils::isWithinRect(it->wtip->bounds, mouse_pos)) {
+				if (it->tip_visible && Utils::isWithinRect(it->wtip->bounds, Utils::worldToView(mouse_pos))) {
 					it_match = it;
 
 					// tooltips take priority over hotspots, so we can jump out here if we clicked on a tooltip
@@ -484,7 +486,7 @@ ItemStack LootManager::checkPickup(const Point& mouse, const FPoint& cam, const 
 			}
 		}
 
-		int interact_key = (settings->mouse_move && settings->mouse_move_swap) ? Input::MAIN2 : Input::MAIN1;
+		int interact_key = (inpt->usingMouseMove() && inpt->usingMouseMoveSwap()) ? Input::MAIN2 : Input::MAIN1;
 
 		if (it_match != loot.end() && !it_match->stack.empty()) {
 			if (Utils::calcDist(hero_pos, it_match->pos) < eset->misc.interact_range) {
@@ -503,7 +505,7 @@ ItemStack LootManager::checkPickup(const Point& mouse, const FPoint& cam, const 
 					return loot_stack;
 				}
 			}
-			else if (settings->mouse_move) {
+			else if (inpt->usingMouseMove()) {
 				curs->setCursor(CursorManager::CURSOR_INTERACT);
 
 				if (inpt->pressing[interact_key] && !inpt->lock[interact_key]) {

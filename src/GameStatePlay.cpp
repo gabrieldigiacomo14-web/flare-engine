@@ -80,11 +80,16 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 
 #include <cassert>
 
+namespace {
+	const int TOUCH_MARGIN = 16; // around creatures, in pixels of the map. Fingers are not precise, and creatures move.
+}
+
 GameStatePlay::GameStatePlay()
 	: GameState()
 	, enemy(NULL)
 	, npc_id(-1)
 	, is_first_map_load(true)
+	, touch_mark(render_device->loadImage("images/menus/touch_mark.png", RenderDevice::ERROR_NORMAL))
 {
 	second_timer.setDuration(settings->max_frames_per_sec);
 
@@ -158,6 +163,8 @@ void GameStatePlay::checkEnemyFocus() {
 	pc->stats.target_nearest_corpse_dist = 0;
 
 	FPoint src_pos = pc->stats.pos;
+	bool touch = inpt->usingTouchscreen();
+	Entity *touched_enemy = NULL;
 
 	// check the last hit enemy first
 	// if there's none, then either get the nearest enemy or one under the mouse (depending on mouse mode)
@@ -176,16 +183,24 @@ void GameStatePlay::checkEnemyFocus() {
 		}
 	}
 	else {
+		// what was touched last only counts while it is touched
+		if (touch && inpt->pressing[Input::MAIN1] && !inpt->lock[Input::MAIN1])
+			touched_enemy = entitym->entityFocus(Utils::viewToWorld(inpt->mouse), mapr->cam.pos, EntityManager::IS_ALIVE, TOUCH_MARGIN);
+
 		if (hazards->last_enemy) {
 			enemy = hazards->last_enemy;
 			hazards->last_enemy = NULL;
 		}
+		else if (touch) {
+			enemy = touched_enemy ? touched_enemy : pc->getTouchFoe();
+		}
 		else {
-			enemy = entitym->entityFocus(inpt->mouse, mapr->cam.pos, EntityManager::IS_ALIVE);
+			enemy = entitym->entityFocus(Utils::viewToWorld(inpt->mouse), mapr->cam.pos, EntityManager::IS_ALIVE);
 			if (enemy) {
 				curs->setCursor(CursorManager::CURSOR_ATTACK);
 			}
-			src_pos = Utils::screenToMap(inpt->mouse.x, inpt->mouse.y, mapr->cam.pos.x, mapr->cam.pos.y);
+			Point mouse = Utils::viewToWorld(inpt->mouse);
+			src_pos = Utils::screenToMap(mouse.x, mouse.y, mapr->cam.pos.x, mapr->cam.pos.y);
 
 		}
 	}
@@ -199,7 +214,7 @@ void GameStatePlay::checkEnemyFocus() {
 	}
 	else if (inpt->usingMouse()) {
 		// if we're using a mouse and we didn't select an enemy, try selecting a dead one instead
-		Entity *temp_enemy = entitym->entityFocus(inpt->mouse, mapr->cam.pos, !EntityManager::IS_ALIVE);
+		Entity *temp_enemy = entitym->entityFocus(Utils::viewToWorld(inpt->mouse), mapr->cam.pos, !EntityManager::IS_ALIVE);
 		if (temp_enemy && !temp_enemy->stats.suppress_hp) {
 			pc->stats.target_corpse = &(temp_enemy->stats);
 			menu->enemy->enemy = temp_enemy;
@@ -208,7 +223,10 @@ void GameStatePlay::checkEnemyFocus() {
 	}
 
 	// save the highlighted enemy position for auto-targeting purposes
-	if (enemy) {
+	if (touch) {
+		pc->cursor_enemy = touched_enemy;
+	}
+	else if (enemy) {
 		pc->cursor_enemy = enemy;
 	}
 	else {
@@ -235,7 +253,7 @@ void GameStatePlay::checkNPCFocus() {
 		focus_npc = npcs->getNearestNPC(pc->stats.pos);
 	}
 	else {
-		focus_npc = npcs->npcFocus(inpt->mouse, mapr->cam.pos, true);
+		focus_npc = npcs->npcFocus(Utils::viewToWorld(inpt->mouse), mapr->cam.pos, true);
 	}
 
 	if (focus_npc) {
@@ -247,7 +265,7 @@ void GameStatePlay::checkNPCFocus() {
 	}
 	else if (inpt->usingMouse()) {
 		// if we're using a mouse and we didn't select an npc, try selecting a dead one instead
-		Entity *temp_npc = npcs->npcFocus(inpt->mouse, mapr->cam.pos, false);
+		Entity *temp_npc = npcs->npcFocus(Utils::viewToWorld(inpt->mouse), mapr->cam.pos, false);
 		if (temp_npc) {
 			menu->enemy->enemy = temp_npc;
 			menu->enemy->timeout.reset(Timer::BEGIN);
@@ -273,7 +291,7 @@ void GameStatePlay::checkLoot() {
 
 	// Normal pickups
 	if (pickup.empty() && !pc->using_main1) {
-		pickup = loot->checkPickup(inpt->mouse, mapr->cam.pos, pc->stats.pos);
+		pickup = loot->checkPickup(Utils::viewToWorld(inpt->mouse), mapr->cam.pos, pc->stats.pos);
 	}
 
 	if (!pickup.empty()) {
@@ -409,7 +427,7 @@ void GameStatePlay::checkTeleport() {
 
 		pc->stats.teleportation = false;
 
-		if (settings->mouse_move) {
+		if (inpt->usingMouseMove()) {
 			pc->mm_target_object = Avatar::MM_TARGET_NONE;
 			pc->setDesiredMMTarget(pc->stats.pos);
 		}
@@ -1010,6 +1028,13 @@ void GameStatePlay::logic() {
 		updateActionBar(UPDATE_ACTIONBAR_ALL);
 	}
 
+	// what is shown while the hero can move was made for phones, the big windows were not
+	bool phone_view = settings->phone_view;
+	if (!requestedGameState)
+		render_device->setPhoneView(!menu->menus_open && !menu->exit->visible);
+	if (settings->phone_layout && settings->phone_view != phone_view)
+		refreshWidgets();
+
 	// reload music if changed in the pause menu
 	if (menu->exit->reload_music) {
 		mapr->loadMusic();
@@ -1038,6 +1063,8 @@ void GameStatePlay::render() {
 
 	loot->addRenders(rens, rens_dead);
 
+	addTouchMarks(rens_dead);
+
 	hazards->addRenders(rens, rens_dead);
 
 
@@ -1060,6 +1087,34 @@ void GameStatePlay::render() {
 	// attacked, even if you have menus open
 	if (!isPaused())
 		comb->render();
+}
+
+/**
+ * Touch screens have no cursor that shows what is going to happen. This marks where the hero goes, and the enemy that
+ * the buttons aim at.
+ */
+void GameStatePlay::addTouchMarks(std::vector<Renderable>& rens) {
+	if (!touch_mark || !menu->touch_controls->visible || !settings->show_hud)
+		return;
+
+	Renderable mark;
+	mark.image = touch_mark;
+	mark.src.w = touch_mark->getWidth();
+	mark.src.h = touch_mark->getHeight();
+	mark.offset.x = mark.src.w / 2;
+	mark.offset.y = mark.src.h / 2;
+
+	Entity* foe = pc->getTouchFoe();
+	if (foe) {
+		mark.map_pos = foe->stats.pos;
+		mark.color_mod = Color(255, 72, 48);
+		rens.push_back(mark);
+	}
+	if (pc->isTouchWalking() && !pc->isNearMMtarget()) {
+		mark.map_pos = pc->getTouchTarget();
+		mark.color_mod = Color(255, 255, 255);
+		rens.push_back(mark);
+	}
 }
 
 bool GameStatePlay::isPaused() {
@@ -1118,6 +1173,9 @@ bool GameStatePlay::checkPrimaryStat(const std::string& first, const std::string
 
 GameStatePlay::~GameStatePlay() {
 	curs->setLowHP(false);
+
+	if (touch_mark)
+		touch_mark->unref();
 
 	delete quests;
 	delete npcs;

@@ -29,6 +29,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 
 #include "CommonIncludes.h"
 #include "GameState.h"
+#include "RenderDevice.h"
 #include "Utils.h"
 
 class Avatar;
@@ -94,6 +95,10 @@ private:
 	Timer second_timer;
 
 	bool is_first_map_load;
+
+	void addTouchMarks(std::vector<Renderable>& rens);
+
+	Image *touch_mark;
 
 	static const unsigned UPDATE_ACTIONBAR_ALL = 0;
 

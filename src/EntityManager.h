@@ -55,7 +55,8 @@ public:
 	void checkEnemiesforXP();
 	bool isCleared();
 	void spawn(const std::string& entity_type, const Point& target, EventComponent* ec_spawn_level);
-	Entity *entityFocus(const Point& mouse, const FPoint& cam, bool alive_only);
+	Entity *entityFocus(const Point& mouse, const FPoint& cam, bool alive_only, int margin = 0);
+	Entity* getNearestFoe(const FPoint& pos);
 	Entity* getNearestEntity(const FPoint& pos, bool get_corpse, float *saved_distance, float max_range);
 
 	// vars

@@ -400,3 +400,10 @@ bool InputState::inputBindCompare(const InputBind &a, const InputBind &b) {
 	return (a.type < b.type || (a.type == b.type && a.bind < b.bind));
 }
 
+bool InputState::usingMouseMove() {
+	return settings->mouse_move || usingTouchscreen();
+}
+
+bool InputState::usingMouseMoveSwap() {
+	return settings->mouse_move_swap && !usingTouchscreen();
+}

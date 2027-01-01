@@ -8,8 +8,9 @@ const font = fs.readFileSync(path.join(engine, "../flare-game/mods/fantasycore/f
 const browser = await chromium.launch();
 for (const [name, width, height, scale, out] of [
   ["logo", 512, 256, 1, path.join(here, "mods/empyrean_campaign/images/menus/logo_unskied.png")],
-  ["touch_stick", 256, 256, 1, path.join(engine, "mods/default/images/menus/touch_stick.png")],
-  ["touch_knob", 128, 128, 1, path.join(engine, "mods/default/images/menus/touch_knob.png")],
+  ["touch_button", 256, 256, 1, path.join(engine, "mods/default/images/menus/touch_button.png")],
+  ["touch_menu", 160, 160, 1, path.join(engine, "mods/default/images/menus/touch_menu.png")],
+  ["touch_mark", 128, 64, 1, path.join(engine, "mods/default/images/menus/touch_mark.png")],
   ...(process.argv[2] ? [["logo", 512, 256, 4, process.argv[2]]] : []),        // a large logo, for cover pictures
 ]) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });

@@ -171,7 +171,7 @@ void CombatText::logic(const FPoint& _cam) {
 		it->floating_offset += speed;
 
 		Point scr_pos;
-		scr_pos = Utils::mapToScreen(it->pos.x, it->pos.y, cam.x, cam.y);
+		scr_pos = Utils::worldToView(Utils::mapToScreen(it->pos.x, it->pos.y, cam.x, cam.y));
 		scr_pos.y -= static_cast<int>(it->floating_offset);
 
 		it->label->setPos(scr_pos.x, scr_pos.y);
@@ -184,7 +184,7 @@ void CombatText::logic(const FPoint& _cam) {
 			if (Utils::rectsOverlap(bounds, overlap_bounds)) {
 				overlap_it->floating_offset += static_cast<float>(overlap_bounds.h + (overlap_bounds.y - bounds.y));
 
-				scr_pos = Utils::mapToScreen(overlap_it->pos.x, overlap_it->pos.y, cam.x, cam.y);
+				scr_pos = Utils::worldToView(Utils::mapToScreen(overlap_it->pos.x, overlap_it->pos.y, cam.x, cam.y));
 				scr_pos.y -= static_cast<int>(overlap_it->floating_offset);
 
 				overlap_it->label->setPos(scr_pos.x, scr_pos.y);

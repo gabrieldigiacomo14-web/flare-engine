@@ -15,47 +15,52 @@ You should have received a copy of the GNU General Public License along with
 FLARE.  If not, see http://www.gnu.org/licenses/
 */
 
-#ifndef MENU_TOUCHCONTROLS_H
-#define MENU_TOUCHCONTROLS_H
+#ifndef MENU_TOUCH_CONTROLS_H
+#define MENU_TOUCH_CONTROLS_H
 
 #include "CommonIncludes.h"
 #include "Menu.h"
 #include "Utils.h"
 
+/**
+ * What a touch screen shows instead of the action bar while the hero can move: round buttons for the powers on it, and
+ * buttons for the menus. Everything else on the screen is the map, where the hero goes to what is touched.
+ */
 class MenuTouchControls : public Menu {
 private:
-	void alignInput(Point& center, const Point& center_base, const int radius, const int _align);
-	void renderInput(const Point& center, const int radius, const Color& color);
-	Sprite* loadRound(const std::string& filename, const int size);
-	void renderStick();
+	struct Button {
+		int slot;      // of the action bar, or -1
+		int menu;      // MenuActionBar::MENU_*, or -1
+		Point offset;  // of the center from the corner of the screen, at the normal size
+		int size;      // radius of a round button, or half of the width of a square one
+		Point center;
+		int radius;
+		int fingers;   // that hold this button
+		int waiting;   // frames until a touch that could not be used yet is forgotten
+		bool tapped;
+	};
 
-	// the movement stick: a ring that stays in its place, and a knob in it that goes with the finger
-	Sprite *stick_base;
-	Sprite *stick_knob;
-	int loaded_radius;   // the size the two pictures have now
-	int move_radius;
-	int move_deadzone;
-	Point move_center;
-	Point move_center_base;
-	FPoint move_finger;
-	int move_align;
-	int move_direction;  // 0 = right, then clockwise in steps of 45 degrees, -1 = none
-	bool stick_held;
-	bool stick_steering; // the direction keys are set by the stick
+	struct Finger {
+		long int id;
+		size_t button;
+	};
 
-	int main1_radius;
-	Point main1_center;
-	Point main1_center_base;
-	int main1_align;
+	void addSlot(int slot, int x, int y, int radius);
+	int findButton(const Point& p);
+	bool isShown(const Button& button);
+	Button* getSlotButton(unsigned slot);
+	Sprite* loadPicture(const std::string& filename);
+	void renderPicture(Sprite* picture, const Button& button);
 
-	int main2_radius;
-	Point main2_center;
-	Point main2_center_base;
-	int main2_align;
+	std::vector<Button> buttons;
+	std::vector<Finger> fingers;
 
-	int radius_padding;
+	Sprite *round_button;
+	Sprite *menu_button;
+	Sprite *menu_icons;
 
 	float prev_touch_scale;
+
 public:
 	MenuTouchControls();
 	~MenuTouchControls();
@@ -64,12 +69,18 @@ public:
 	void align();
 	void render();
 
-	bool checkAllowMain1();
+	// used by InputState. A finger on a button belongs to it until it is lifted, and is not a mouse click.
+	bool press(long int id, const Point& p);
+	void move(long int id, const Point& p);
+	void release(long int id);
+	bool holds(long int id);
 
-	// used by InputState. A finger that grabs the stick steers until it is lifted, and is not a mouse click.
-	bool grabStick(const Point& p);
-	void moveStick(const Point& p);
-	void releaseStick();
+	// whether the power of this slot is to be used now. A button that is held repeats, if that makes sense for its power.
+	bool isSlotWanted(unsigned slot, bool repeats);
+	bool isSlotHeld(unsigned slot);
+	void slotUsed(unsigned slot);
+
+	bool takeMenuTap(int index);
 };
 
 #endif

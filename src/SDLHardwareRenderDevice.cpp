@@ -39,10 +39,61 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "SDLFontEngine.h"
 #include "WebHost.h"
 
+namespace {
+	// Images are measured in pixels of the view. On phones, the textures of text and of everything else that the game draws
+	// itself have more than one pixel for each of those, as many as the screen has. This copies between any two of them.
+	void copyTexture(SDL_Renderer* renderer, SDL_Texture* src, float src_density, const Rect& src_rect, float dest_density, const SDL_FRect& dest_rect) {
+		if (src_density == 1.f && dest_density == 1.f) {
+			SDL_Rect from = src_rect;
+			SDL_Rect to = { static_cast<int>(floorf(dest_rect.x + 0.5f)), static_cast<int>(floorf(dest_rect.y + 0.5f)), static_cast<int>(floorf(dest_rect.w + 0.5f)), static_cast<int>(floorf(dest_rect.h + 0.5f)) };
+			SDL_RenderCopy(renderer, src, &from, &to);
+			return;
+		}
+
+		if (src_rect.w <= 0 || src_rect.h <= 0)
+			return;
+
+		int texture_w, texture_h;
+		SDL_QueryTexture(src, NULL, NULL, &texture_w, &texture_h);
+
+		SDL_Rect from;
+		from.x = static_cast<int>(static_cast<float>(src_rect.x) * src_density + 0.5f);
+		from.y = static_cast<int>(static_cast<float>(src_rect.y) * src_density + 0.5f);
+		from.w = std::min(static_cast<int>(static_cast<float>(src_rect.x + src_rect.w) * src_density + 0.5f), texture_w) - from.x;
+		from.h = std::min(static_cast<int>(static_cast<float>(src_rect.y + src_rect.h) * src_density + 0.5f), texture_h) - from.y;
+
+		// Round the edges and not the size, so that there are no gaps between parts that belong together.
+		// Textures with as many pixels as the target are not stretched at all.
+		SDL_Rect to;
+		to.x = static_cast<int>(floorf(dest_rect.x * dest_density + 0.5f));
+		to.y = static_cast<int>(floorf(dest_rect.y * dest_density + 0.5f));
+		if (src_density == dest_density && dest_rect.w == static_cast<float>(src_rect.w)) {
+			to.w = from.w;
+			to.h = from.h;
+		}
+		else {
+			to.w = static_cast<int>(floorf((dest_rect.x + dest_rect.w) * dest_density + 0.5f)) - to.x;
+			to.h = static_cast<int>(floorf((dest_rect.y + dest_rect.h) * dest_density + 0.5f)) - to.y;
+		}
+		SDL_RenderCopy(renderer, src, &from, &to);
+	}
+
+	SDL_FRect destRect(int x, int y, int w, int h) {
+		SDL_FRect r = { static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h) };
+		return r;
+	}
+
+	// what an image of this size needs in pixels of its texture
+	int textureSize(int size, float density) {
+		return (density == 1.f) ? size : static_cast<int>(ceilf(static_cast<float>(size) * density));
+	}
+}
+
 SDLHardwareImage::SDLHardwareImage(RenderDevice *_device, SDL_Renderer *_renderer)
 	: Image(_device)
 	, renderer(_renderer)
 	, surface(NULL)
+	, density(1.f)
 	, pixel_batch_surface(NULL)
 	, pixel_batch_type(PIXEL_BATCH_NONE) {
 }
@@ -60,13 +111,13 @@ SDLHardwareImage::~SDLHardwareImage() {
 int SDLHardwareImage::getWidth() const {
 	int w, h;
 	SDL_QueryTexture(surface, NULL, NULL, &w, &h);
-	return (surface ? w : 0);
+	return (surface ? static_cast<int>(static_cast<float>(w) / density + 0.999f) : 0);
 }
 
 int SDLHardwareImage::getHeight() const {
 	int w, h;
 	SDL_QueryTexture(surface, NULL, NULL, &w, &h);
-	return (surface ? h : 0);
+	return (surface ? static_cast<int>(static_cast<float>(h) / density + 0.999f) : 0);
 }
 
 void SDLHardwareImage::fillWithColor(const Color& color) {
@@ -111,6 +162,7 @@ void SDLHardwareImage::drawPixelSingle(int x, int y, const Color& color) {
 	SDL_SetRenderTarget(renderer, surface);
 	SDL_SetTextureBlendMode(surface, SDL_BLENDMODE_BLEND);
 	SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
+	SDL_RenderSetScale(renderer, density, density);
 	SDL_RenderDrawPoint(renderer, x, y);
 	SDL_SetRenderTarget(renderer, NULL);
 }
@@ -160,6 +212,7 @@ void SDLHardwareImage::drawLine(int x0, int y0, int x1, int y1, const Color& col
 	SDL_SetRenderTarget(renderer, surface);
 	SDL_SetTextureBlendMode(surface, SDL_BLENDMODE_BLEND);
 	SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
+	SDL_RenderSetScale(renderer, density, density);
 	SDL_RenderDrawLine(renderer, x0, y0, x1, y1);
 	SDL_SetRenderTarget(renderer, NULL);
 }
@@ -174,6 +227,7 @@ void SDLHardwareImage::drawFilledRect(int x, int y, int w, int h, const Color& c
 	SDL_SetRenderTarget(renderer, surface);
 	SDL_SetTextureBlendMode(surface, SDL_BLENDMODE_BLEND);
 	SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
+	SDL_RenderSetScale(renderer, density, density);
 	SDL_RenderFillRect(renderer, &rect);
 	SDL_SetRenderTarget(renderer, NULL);
 }
@@ -231,6 +285,7 @@ void SDLHardwareImage::endPixelBatch() {
 		}
 		else if (pixel_batch_type == PIXEL_BATCH_AREA) {
 			SDL_Rect dst(pixel_batch_area);
+			SDL_RenderSetScale(renderer, density, density);
 			SDL_RenderCopy(renderer, pixel_batch_texture, NULL, &dst);
 		}
 		SDL_SetRenderTarget(renderer, NULL);
@@ -249,7 +304,8 @@ Image* SDLHardwareImage::resize(int width, int height) {
 	SDLHardwareImage *scaled = new SDLHardwareImage(device, renderer);
 	if (!scaled) return NULL;
 
-	scaled->surface = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, width, height);
+	scaled->density = device->getDensity();
+	scaled->surface = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, textureSize(width, scaled->density), textureSize(height, scaled->density));
 	if (scaled->surface != NULL)
 		SDL_SetTextureBlendMode(scaled->surface, SDL_BLENDMODE_BLEND);
 
@@ -286,6 +342,9 @@ SDLHardwareRenderDevice::SDLHardwareRenderDevice()
 	: window(NULL)
 	, renderer(NULL)
 	, texture(NULL)
+	, density(1.f)
+	, world_texture(NULL)
+	, drawing_world(false)
 	, titlebar_icon(NULL)
 	, title(NULL)
 	, background_color(0,0,0,255)
@@ -460,14 +519,18 @@ void SDLHardwareRenderDevice::createContextError() {
 	Utils::logErrorDialog("SDLHardwareRenderDevice: createContext() failed: %s", SDL_GetError());
 }
 
+// What is drawn goes to the picture of the map, or to the view
+void SDLHardwareRenderDevice::setTarget() {
+	SDL_SetRenderTarget(renderer, drawing_world ? world_texture : texture);
+}
+
 int SDLHardwareRenderDevice::render(Renderable& r, Rect& dest) {
 	dest.w = r.src.w;
 	dest.h = r.src.h;
-    SDL_Rect src = r.src;
-    SDL_Rect _dest = dest;
-	SDL_SetRenderTarget(renderer, texture);
+	setTarget();
 
-	SDL_Texture *surface = static_cast<SDLHardwareImage *>(r.image)->surface;
+	SDLHardwareImage *image = static_cast<SDLHardwareImage *>(r.image);
+	SDL_Texture *surface = image->surface;
 
 	if (r.blend_mode == Renderable::BLEND_ADD) {
 		SDL_SetTextureBlendMode(surface, SDL_BLENDMODE_ADD);
@@ -479,7 +542,8 @@ int SDLHardwareRenderDevice::render(Renderable& r, Rect& dest) {
 	SDL_SetTextureColorMod(surface, r.color_mod.r, r.color_mod.g, r.color_mod.b);
 	SDL_SetTextureAlphaMod(surface, r.alpha_mod);
 
-	return SDL_RenderCopy(renderer, surface, &src, &_dest);
+	copyTexture(renderer, surface, image->density, r.src, drawing_world ? 1.f : density, destRect(dest.x, dest.y, dest.w, dest.h));
+	return 0;
 }
 
 int SDLHardwareRenderDevice::render(Sprite *r) {
@@ -506,31 +570,38 @@ int SDLHardwareRenderDevice::render(Sprite *r) {
 	m_dest.w = m_clip.w;
 	m_dest.h = m_clip.h;
 
-    SDL_Rect src = m_clip;
-    SDL_Rect dest = m_dest;
-	SDL_SetRenderTarget(renderer, texture);
+	SDL_FRect dest = destRect(m_dest.x, m_dest.y, m_dest.w, m_dest.h);
+	if (draw_scale != 1.f) {
+		dest.x = static_cast<float>(draw_to.x) + (dest.x - static_cast<float>(draw_from.x)) * draw_scale;
+		dest.y = static_cast<float>(draw_to.y) + (dest.y - static_cast<float>(draw_from.y)) * draw_scale;
+		dest.w *= draw_scale;
+		dest.h *= draw_scale;
+	}
+	setTarget();
 
-	SDL_Texture *surface = static_cast<SDLHardwareImage *>(r->getGraphics())->surface;
-	SDL_SetTextureColorMod(surface, r->color_mod.r, r->color_mod.g, r->color_mod.b);
-	SDL_SetTextureAlphaMod(surface, r->alpha_mod);
+	SDLHardwareImage *image = static_cast<SDLHardwareImage *>(r->getGraphics());
+	SDL_SetTextureColorMod(image->surface, r->color_mod.r, r->color_mod.g, r->color_mod.b);
+	SDL_SetTextureAlphaMod(image->surface, r->alpha_mod);
 
-	return SDL_RenderCopy(renderer, static_cast<SDLHardwareImage *>(r->getGraphics())->surface, &src, &dest);
+	copyTexture(renderer, image->surface, image->density, m_clip, drawing_world ? 1.f : density, dest);
+	return 0;
 }
 
 int SDLHardwareRenderDevice::renderToImage(Image* src_image, Rect& src, Image* dest_image, Rect& dest) {
 	if (!src_image || !dest_image)
 		return -1;
 
-	if (SDL_SetRenderTarget(renderer, static_cast<SDLHardwareImage *>(dest_image)->surface) != 0)
+	SDLHardwareImage *from = static_cast<SDLHardwareImage *>(src_image);
+	SDLHardwareImage *to = static_cast<SDLHardwareImage *>(dest_image);
+
+	if (SDL_SetRenderTarget(renderer, to->surface) != 0)
 		return -1;
 
 	dest.w = src.w;
 	dest.h = src.h;
-    SDL_Rect _src = src;
-    SDL_Rect _dest = dest;
 
-	SDL_SetTextureBlendMode(static_cast<SDLHardwareImage *>(dest_image)->surface, SDL_BLENDMODE_BLEND);
-	SDL_RenderCopy(renderer, static_cast<SDLHardwareImage *>(src_image)->surface, &_src, &_dest);
+	SDL_SetTextureBlendMode(to->surface, SDL_BLENDMODE_BLEND);
+	copyTexture(renderer, from->surface, from->density, src, to->density, destRect(dest.x, dest.y, dest.w, dest.h));
 	SDL_SetRenderTarget(renderer, NULL);
 	return 0;
 }
@@ -539,16 +610,19 @@ Image * SDLHardwareRenderDevice::renderTextToImage(FontStyle* font_style, const 
 	SDLHardwareImage *image = new SDLHardwareImage(this, renderer);
 
 	SDL_Surface *cleanup;
+	SDLFontStyle *style = static_cast<SDLFontStyle *>(font_style);
+	style->setDensity(density);
 
 	if (blended) {
-		cleanup = TTF_RenderUTF8_Blended(static_cast<SDLFontStyle *>(font_style)->ttfont, text.c_str(), color);
+		cleanup = TTF_RenderUTF8_Blended(style->ttfont, text.c_str(), color);
 	}
 	else {
-		cleanup = TTF_RenderUTF8_Solid(static_cast<SDLFontStyle *>(font_style)->ttfont, text.c_str(), color);
+		cleanup = TTF_RenderUTF8_Solid(style->ttfont, text.c_str(), color);
 	}
 
 	if (cleanup) {
 		image->surface = SDL_CreateTextureFromSurface(renderer, cleanup);
+		image->density = density;
 		SDL_FreeSurface(cleanup);
 		return image;
 	}
@@ -558,13 +632,19 @@ Image * SDLHardwareRenderDevice::renderTextToImage(FontStyle* font_style, const 
 }
 
 void SDLHardwareRenderDevice::drawPixel(int x, int y, const Color& color) {
+	setTarget();
+	SDL_RenderSetScale(renderer, drawing_world ? 1.f : density, drawing_world ? 1.f : density);
 	SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
 	SDL_RenderDrawPoint(renderer, x, y);
+	SDL_RenderSetScale(renderer, 1.f, 1.f);
 }
 
 void SDLHardwareRenderDevice::drawLine(int x0, int y0, int x1, int y1, const Color& color) {
+	setTarget();
+	SDL_RenderSetScale(renderer, drawing_world ? 1.f : density, drawing_world ? 1.f : density);
 	SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
 	SDL_RenderDrawLine(renderer, x0, y0, x1, y1);
+	SDL_RenderSetScale(renderer, 1.f, 1.f);
 }
 
 void SDLHardwareRenderDevice::drawRectangle(const Point& p0, const Point& p1, const Color& color) {
@@ -582,6 +662,25 @@ void SDLHardwareRenderDevice::blankScreen() {
 	SDL_SetRenderTarget(renderer, texture);
 	SDL_RenderClear(renderer);
 	return;
+}
+
+void SDLHardwareRenderDevice::beginWorld() {
+	if (!world_texture)
+		return;
+
+	drawing_world = true;
+	setTarget();
+	SDL_SetRenderDrawColor(renderer, background_color.r, background_color.g, background_color.b, background_color.a);
+	SDL_RenderClear(renderer);
+}
+
+void SDLHardwareRenderDevice::endWorld() {
+	if (!drawing_world)
+		return;
+
+	drawing_world = false;
+	setTarget();
+	SDL_RenderCopy(renderer, world_texture, NULL, NULL);
 }
 
 void SDLHardwareRenderDevice::commitFrame() {
@@ -615,6 +714,10 @@ void SDLHardwareRenderDevice::destroyContext() {
 	SDL_DestroyTexture(texture);
 	texture = NULL;
 
+	if (world_texture)
+		SDL_DestroyTexture(world_texture);
+	world_texture = NULL;
+
 	SDL_DestroyRenderer(renderer);
 	renderer = NULL;
 
@@ -637,7 +740,8 @@ Image *SDLHardwareRenderDevice::createImage(int width, int height) {
 	SDLHardwareImage *image = new SDLHardwareImage(this, renderer);
 
 	if (width > 0 && height > 0) {
-		image->surface = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, width, height);
+		image->density = density;
+		image->surface = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, textureSize(width, density), textureSize(height, density));
 		if(image->surface == NULL) {
 			Utils::logError("SDLHardwareRenderDevice: SDL_CreateTexture failed: %s", SDL_GetError());
 			delete image;
@@ -729,9 +833,24 @@ void SDLHardwareRenderDevice::windowResize() {
 
 	SDL_RenderSetLogicalSize(renderer, settings->view_w, settings->view_h);
 
+	// Phones have small screens with many pixels. Use them all, or text that is drawn for the small view looks blurred.
+	density = 1.f;
+	if (settings->phone_layout) {
+		int output_w, output_h;
+		if (SDL_GetRendererOutputSize(renderer, &output_w, &output_h) == 0) {
+			float fits = std::min(static_cast<float>(output_w) / static_cast<float>(settings->view_w), static_cast<float>(output_h) / static_cast<float>(settings->view_h));
+			density = std::min(std::max(fits, 1.f), 3.f);
+		}
+	}
+
 	if (texture) SDL_DestroyTexture(texture);
-	texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, settings->view_w, settings->view_h);
+	texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, textureSize(settings->view_w, density), textureSize(settings->view_h, density));
 	if (texture) SDL_SetRenderTarget(renderer, texture);
+
+	if (world_texture) SDL_DestroyTexture(world_texture);
+	world_texture = NULL;
+	if (settings->world_w != settings->view_w || settings->world_h != settings->view_h || density != 1.f)
+		world_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, settings->world_w, settings->world_h);
 
 	settings->updateScreenVars();
 }

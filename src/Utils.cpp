@@ -243,18 +243,34 @@ bool Timer::isWholeSecond() {
 	return current % settings->max_frames_per_sec == 0;
 }
 
+/**
+ * On phones, the map is drawn smaller than the menus are. Mouse positions and everything else that the menus use is in
+ * pixels of the view. The two functions below are about the pixels of the map's own picture.
+ */
+Point Utils::viewToWorld(const Point& p) {
+	if (settings->world_h == settings->view_h)
+		return p;
+	return Point(p.x * settings->world_h / settings->view_h, p.y * settings->world_h / settings->view_h);
+}
+
+Point Utils::worldToView(const Point& p) {
+	if (settings->world_h == settings->view_h)
+		return p;
+	return Point(p.x * settings->view_h / settings->world_h, p.y * settings->view_h / settings->world_h);
+}
+
 FPoint Utils::screenToMap(int x, int y, float camx, float camy) {
 	FPoint r;
 	if (eset->tileset.orientation == eset->tileset.TILESET_ISOMETRIC) {
-		float scrx = float(x - settings->view_w_half) * 0.5f;
-		float scry = float(y - settings->view_h_half) * 0.5f;
+		float scrx = float(x - settings->world_w_half) * 0.5f;
+		float scry = float(y - settings->world_h_half) * 0.5f;
 
 		r.x = (eset->tileset.units_per_pixel_x * scrx) + (eset->tileset.units_per_pixel_y * scry) + camx;
 		r.y = (eset->tileset.units_per_pixel_y * scry) - (eset->tileset.units_per_pixel_x * scrx) + camy;
 	}
 	else {
-		r.x = static_cast<float>(x - settings->view_w_half) * (eset->tileset.units_per_pixel_x) + camx;
-		r.y = static_cast<float>(y - settings->view_h_half) * (eset->tileset.units_per_pixel_y) + camy;
+		r.x = static_cast<float>(x - settings->world_w_half) * (eset->tileset.units_per_pixel_x) + camx;
+		r.y = static_cast<float>(y - settings->world_h_half) * (eset->tileset.units_per_pixel_y) + camy;
 	}
 	return r;
 }
@@ -268,8 +284,8 @@ Point Utils::mapToScreen(float x, float y, float camx, float camy) {
 
 	// adjust to the center of the viewport
 	// we do this calculation first to avoid negative integer division
-	float adjust_x = (settings->view_w_half + 0.5f) * eset->tileset.units_per_pixel_x;
-	float adjust_y = (settings->view_h_half + 0.5f) * eset->tileset.units_per_pixel_y;
+	float adjust_x = (settings->world_w_half + 0.5f) * eset->tileset.units_per_pixel_x;
+	float adjust_y = (settings->world_h_half + 0.5f) * eset->tileset.units_per_pixel_y;
 
 	if (eset->tileset.orientation == eset->tileset.TILESET_ISOMETRIC) {
 		r.x = int(floorf(((x - camx - y + camy + adjust_x)/eset->tileset.units_per_pixel_x)+0.5f));

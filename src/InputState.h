@@ -158,6 +158,10 @@ public:
 	virtual int getNumJoysticks() = 0;
 	virtual bool usingMouse() = 0;
 	virtual bool usingTouchscreen() = 0;
+
+	// The hero walks to where the player clicks. On touch screens there is no other way to walk.
+	bool usingMouseMove();
+	bool usingMouseMoveSwap();
 	virtual void startTextInput() = 0;
 	virtual void stopTextInput() = 0;
 

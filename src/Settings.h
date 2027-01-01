@@ -165,6 +165,16 @@ public:
 	unsigned short view_h_half;
 	float view_scaling;
 
+	// The size of the picture of the map, in pixels of its artwork. It is the same as view_w * view_h, except on phones:
+	// there the menus are drawn bigger than the map. Mouse positions are in pixels of the view, see Utils::viewToWorld().
+	unsigned short world_w;
+	unsigned short world_h;
+	unsigned short world_w_half;
+	unsigned short world_h_half;
+
+	bool phone_layout; // a small touch screen: menus have their own layout there
+	bool phone_view; // what is on the screen now was made for phones. Otherwise all of a big screen is squeezed into the small one.
+
 	bool audio;
 
 	bool touchscreen;

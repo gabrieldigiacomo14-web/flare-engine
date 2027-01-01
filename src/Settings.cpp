@@ -60,6 +60,12 @@ Settings::Settings()
 	, view_w_half(0)
 	, view_h_half(0)
 	, view_scaling(1.0f)
+	, world_w(0)
+	, world_h(0)
+	, world_w_half(0)
+	, world_h_half(0)
+	, phone_layout(false)
+	, phone_view(false)
 	, audio(true)
 	, touchscreen(false)
 	, mouse_scaled(true)
@@ -256,10 +262,15 @@ void Settings::loadMobileDefaults() {
  */
 void Settings::updateScreenVars() {
 	if (eset->tileset.tile_w > 0 && eset->tileset.tile_h > 0) {
+		// a phone shows a bit less of the map. That does not make creatures notice the hero later.
+		float full = phone_layout ? std::max(1.f, static_cast<float>(eset->resolutions.virtual_heights.empty() ? world_h : eset->resolutions.virtual_heights.front()) / world_h) : 1.f;
+		int full_w = static_cast<int>(world_w * full);
+		int full_h = static_cast<int>(world_h * full);
+
 		if (eset->tileset.orientation == eset->tileset.TILESET_ISOMETRIC)
-			encounter_dist = sqrtf(powf(static_cast<float>(view_w/eset->tileset.tile_w), 2.f) + powf(static_cast<float>(view_h/eset->tileset.tile_h_half), 2.f)) / 2.f;
+			encounter_dist = sqrtf(powf(static_cast<float>(full_w/eset->tileset.tile_w), 2.f) + powf(static_cast<float>(full_h/eset->tileset.tile_h_half), 2.f)) / 2.f;
 		else if (eset->tileset.orientation == eset->tileset.TILESET_ORTHOGONAL)
-			encounter_dist = sqrtf(powf(static_cast<float>(view_w/eset->tileset.tile_w), 2.f) + powf(static_cast<float>(view_h/eset->tileset.tile_h), 2.f)) / 2.f;
+			encounter_dist = sqrtf(powf(static_cast<float>(full_w/eset->tileset.tile_w), 2.f) + powf(static_cast<float>(full_h/eset->tileset.tile_h), 2.f)) / 2.f;
 	}
 }
 

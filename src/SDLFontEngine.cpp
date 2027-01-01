@@ -36,8 +36,16 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 SDLFontStyle::SDLFontStyle()
 	: FontStyle()
 	, ttfont(NULL)
+	, density(1.f)
 	, use_default_style(true)
 {
+}
+
+void SDLFontStyle::setDensity(float _density) {
+	if (ttfont && density != _density) {
+		density = _density;
+		TTF_SetFontSize(ttfont, static_cast<int>(static_cast<float>(ptsize) * density + 0.5f));
+	}
 }
 
 SDLFontEngine::SDLFontEngine()
@@ -202,8 +210,13 @@ Point SDLFontEngine::calcSize(const std::string& text) {
 	if (!isActiveFontValid())
 		return Point(1, 1);
 
+	active_font->setDensity(render_device->getDensity());
+
 	int w, h;
 	TTF_SizeUTF8(active_font->ttfont, text.c_str(), &w, &h);
+
+	if (active_font->density != 1.f)
+		return Point(static_cast<int>(ceilf(static_cast<float>(w) / active_font->density)), static_cast<int>(ceilf(static_cast<float>(h) / active_font->density)));
 
 	return Point(w, h);
 }

@@ -17,14 +17,27 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 */
 
 #include "EngineSettings.h"
+#include "InputState.h"
 #include "ModManager.h"
 #include "RenderDevice.h"
 #include "Settings.h"
+#include "SharedGameResources.h"
 #include "SharedResources.h"
 #include "UtilsMath.h"
 
 #include <assert.h>
 #include <stdio.h>
+
+namespace {
+	// all in the pixels that web pages and phones count in, which are equally big on all of them
+	const int PHONE_MAX_SIZE = 600;         // the shorter side of bigger touch screens has room for the normal menus
+	const float FINGER_SIZE = 44.f;
+	const float PHONE_WORLD_SCALE = 0.4625f; // of one pixel of the map
+
+	// in pixels of the view
+	const int PHONE_MIN_VIEW_W = 960;
+	const int PHONE_MIN_VIEW_H = 540;
+}
 
 /*
  * Image
@@ -173,6 +186,7 @@ RenderDevice::RenderDevice()
 	, is_initialized(false)
 	, reload_graphics(false)
 	, ddpi(0)
+	, draw_scale(1.f)
 {
 }
 
@@ -370,7 +384,37 @@ void RenderDevice::windowResizeInternal() {
 		settings->view_scaling = static_cast<float>(settings->view_w) / static_cast<float>(settings->screen_w);
 	}
 
+	// Which devices are phones does not change while a game is running. Its menus were made for one or the other.
+	if (!menu) {
+		int short_side = std::min(settings->screen_w, settings->screen_h);
+		settings->phone_layout = (settings->touchscreen && short_side < PHONE_MAX_SIZE);
+	}
+
+	if (settings->phone_layout && settings->phone_view) {
+		// Icons, and with them most buttons, get the size of a fingertip. The result is as high as the menus for phones need it, at least.
+		float view_h = static_cast<float>(settings->screen_h) * static_cast<float>(eset->resolutions.icon_size) / FINGER_SIZE;
+		settings->view_h = static_cast<unsigned short>(std::min(std::max(view_h, static_cast<float>(PHONE_MIN_VIEW_H)), static_cast<float>(PHONE_MIN_VIEW_W)));
+		settings->view_h_half = settings->view_h / 2;
+		settings->view_scaling = static_cast<float>(settings->view_h) / static_cast<float>(settings->screen_h);
+		settings->view_w = static_cast<unsigned short>(static_cast<float>(settings->screen_w) * settings->view_scaling);
+		if (settings->view_w < PHONE_MIN_VIEW_W) {
+			settings->view_w = PHONE_MIN_VIEW_W;
+			settings->view_scaling = static_cast<float>(settings->view_w) / static_cast<float>(settings->screen_w);
+		}
+	}
+
 	settings->view_w_half = settings->view_w/2;
+
+	// The map has its own scale on phones. The hero always looks equally big there, unless too little of the surroundings would be left.
+	settings->world_w = settings->view_w;
+	settings->world_h = settings->view_h;
+	if (settings->phone_layout) {
+		float shown_h = static_cast<float>(settings->view_h) / settings->view_scaling;
+		settings->world_h = static_cast<unsigned short>(std::min(std::max(shown_h / PHONE_WORLD_SCALE, 760.f), 960.f));
+		settings->world_w = static_cast<unsigned short>(static_cast<float>(settings->view_w) * static_cast<float>(settings->world_h) / static_cast<float>(settings->view_h));
+	}
+	settings->world_w_half = settings->world_w / 2;
+	settings->world_h_half = settings->world_h / 2;
 
 	if (settings->view_w != old_view_w || settings->view_h != old_view_h) {
 		Utils::logInfo("RenderDevice: Internal render size is %dx%d", settings->view_w, settings->view_h);
@@ -378,6 +422,36 @@ void RenderDevice::windowResizeInternal() {
 	if (settings->screen_w != old_screen_w || settings->screen_h != old_screen_h) {
 		Utils::logInfo("RenderDevice: Window size changed to %dx%d", settings->screen_w, settings->screen_h);
 	}
+}
+
+float RenderDevice::getDensity() const {
+	return 1.f;
+}
+
+void RenderDevice::beginWorld() {
+}
+
+void RenderDevice::endWorld() {
+}
+
+void RenderDevice::setDrawScale(float scale, const Point& from, const Point& to) {
+	draw_scale = scale;
+	draw_from = from;
+	draw_to = to;
+}
+
+void RenderDevice::setPhoneView(bool enable) {
+	if (settings->phone_view == enable)
+		return;
+
+	settings->phone_view = enable;
+	if (!settings->phone_layout)
+		return;
+
+	float old_view_scaling = settings->view_scaling;
+	windowResize();
+	inpt->mouse.x = static_cast<int>(static_cast<float>(inpt->mouse.x) * settings->view_scaling / old_view_scaling);
+	inpt->mouse.y = static_cast<int>(static_cast<float>(inpt->mouse.y) * settings->view_scaling / old_view_scaling);
 }
 
 void RenderDevice::setBackgroundColor(Color color) {

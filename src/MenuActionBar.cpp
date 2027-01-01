@@ -259,7 +259,7 @@ void MenuActionBar::align() {
 
 	for (unsigned i = SLOT_MAIN1; i < static_cast<unsigned>(SLOT_MAX); i++) {
 		if (i < slots.size() && slots[i]) {
-			if (settings->mouse_move && ((i == SLOT_MAIN2 && settings->mouse_move_swap) || (i == SLOT_MAIN1 && !settings->mouse_move_swap))) {
+			if (inpt->usingMouseMove() && ((i == SLOT_MAIN2 && inpt->usingMouseMoveSwap()) || (i == SLOT_MAIN1 && !inpt->usingMouseMoveSwap()))) {
 				labels[i] = msg->getv("Hotkey: %s", std::string(inpt->getBindingString(Input::SHIFT) + " + " + inpt->getBindingString(i - SLOT_MAIN1 + Input::MAIN1)).c_str());
 			}
 			else {
@@ -447,7 +447,13 @@ void MenuActionBar::logic() {
 
 }
 
+bool MenuActionBar::isHidden() {
+	return inpt->usingTouchscreen() && !menu->menus_open;
+}
+
 void MenuActionBar::render() {
+	if (isHidden())
+		return;
 
 	Menu::render();
 
@@ -574,13 +580,15 @@ void MenuActionBar::remove(const Point& mouse) {
  * add that power to the action queue
  */
 void MenuActionBar::checkAction(std::vector<ActionData> &action_queue) {
-	bool enable_mm_attack = (!settings->mouse_move || inpt->pressing[Input::SHIFT] || inpt->usingTouchscreen());
-	bool enable_main1 = (!inpt->usingTouchscreen() || (!menu->menus_open && menu->touch_controls->checkAllowMain1())) && (settings->mouse_move_swap || enable_mm_attack);
-	bool enable_main2 = !settings->mouse_move_swap || enable_mm_attack;
+	// on touch screens, only the buttons of the touch controls attack. All other touches lead the hero.
+	bool touch = inpt->usingTouchscreen();
+	bool enable_mm_attack = (!inpt->usingMouseMove() || inpt->pressing[Input::SHIFT]);
+	bool enable_main1 = !touch && (inpt->usingMouseMoveSwap() || enable_mm_attack);
+	bool enable_main2 = !inpt->usingMouseMoveSwap() || enable_mm_attack;
 
-	unsigned mm_slot = settings->mouse_move_swap ? 11 : 10;
+	unsigned mm_slot = touch ? pc->mm_slot : (inpt->usingMouseMoveSwap() ? 11 : 10);
 	bool mouse_move_target = false;
-	if (settings->mouse_move) {
+	if (inpt->usingMouseMove()) {
 		mouse_move_target = pc->mm_target_object == Avatar::MM_TARGET_ENTITY &&
 		                    powers->checkCombatRange(powers->checkReplaceByEffect(hotkeys_mod[mm_slot], &pc->stats), &pc->stats, pc->mm_target_object_pos) &&
 		                    mapr->collider.lineOfSight(pc->stats.pos.x, pc->stats.pos.y, pc->mm_target_object_pos.x, pc->mm_target_object_pos.y);
@@ -598,6 +606,7 @@ void MenuActionBar::checkAction(std::vector<ActionData> &action_queue) {
 		ActionData action;
 		action.hotkey = i;
 		bool have_aim = false;
+		bool touch_aim = false;
 		slot_activated[i] = false;
 
 		if (!slots[i]) continue;
@@ -613,6 +622,28 @@ void MenuActionBar::checkAction(std::vector<ActionData> &action_queue) {
 			twostep_slot = -1;
 			if (inpt->pressing[Input::MAIN1]) inpt->lock[Input::MAIN1] = true;
 			if (inpt->pressing[Input::MAIN2]) inpt->lock[Input::MAIN2] = true;
+		}
+
+		// button of the touch controls
+		else if (touch && menu->touch_controls->isSlotWanted(i, doesRepeat(hotkeys_mod[i]))) {
+			touch_aim = true;
+			action.power = hotkeys_mod[i];
+
+			if (powers->isValid(action.power) && powers->powers[action.power]->buff_teleport) {
+				// the next touch chooses the place. The same button again cancels that.
+				menu->touch_controls->slotUsed(i);
+				action.power = 0;
+				if (slots[i]->enabled && twostep_slot != static_cast<int>(i)) {
+					twostep_slot = i;
+					pc->logMsg(msg->get("Tap the place to go to."), Avatar::MSG_NORMAL);
+				}
+				else {
+					twostep_slot = -1;
+				}
+			}
+			else {
+				twostep_slot = -1;
+			}
 		}
 
 		// mouse/touch click
@@ -689,6 +720,8 @@ void MenuActionBar::checkAction(std::vector<ActionData> &action_queue) {
 			if (not_enough_resources) {
 				slot_fail_cooldown[i].reset(Timer::BEGIN);
 				snd->play(sfx_unable_to_cast, "ACT_NO_MP", snd->NO_POS, !snd->LOOP);
+				if (touch_aim)
+					menu->touch_controls->slotUsed(i);
 				continue;
 			}
 
@@ -703,7 +736,26 @@ void MenuActionBar::checkAction(std::vector<ActionData> &action_queue) {
 			}
 
 			// set the target depending on how the power was triggered
-			if (have_aim && settings->mouse_aim && (settings->mouse_move || !inpt->usingTouchscreen())) {
+			if (touch_aim) {
+				// at the creature that the hero is fighting, or the nearest one. If it is too far away for this power, go there first.
+				Entity* foe = pc->getTouchFoe();
+				if (power->requires_corpse && pc->stats.target_nearest_corpse) {
+					action.target = pc->stats.target_nearest_corpse->pos;
+				}
+				else if (foe) {
+					action.target = foe->stats.pos;
+
+					PowerID replaced_id = powers->checkReplaceByEffect(action.power, &pc->stats);
+					if (slots[i]->enabled && pc->approach(foe, i, replaced_id)) {
+						menu->touch_controls->slotUsed(i);
+						continue;
+					}
+				}
+				else {
+					action.target = Utils::calcVector(pc->stats.pos, pc->stats.direction, pc->stats.melee_range);
+				}
+			}
+			else if (have_aim && (settings->mouse_aim || touch)) {
 				action.target = pc->stats.pos;
 
 				if (power->target_nearest > 0) {
@@ -718,10 +770,11 @@ void MenuActionBar::checkAction(std::vector<ActionData> &action_queue) {
 					action.target = pc->mm_target_object_pos;
 				}
 				else {
+					Point mouse = Utils::viewToWorld(inpt->mouse);
 					if (power->aim_assist)
-						action.target = Utils::screenToMap(inpt->mouse.x,  inpt->mouse.y + eset->misc.aim_assist, mapr->cam.pos.x, mapr->cam.pos.y);
+						action.target = Utils::screenToMap(mouse.x, mouse.y + eset->misc.aim_assist, mapr->cam.pos.x, mapr->cam.pos.y);
 					else
-						action.target = Utils::screenToMap(inpt->mouse.x,  inpt->mouse.y, mapr->cam.pos.x, mapr->cam.pos.y);
+						action.target = Utils::screenToMap(mouse.x, mouse.y, mapr->cam.pos.x, mapr->cam.pos.y);
 				}
 			}
 			else {
@@ -738,6 +791,12 @@ void MenuActionBar::checkAction(std::vector<ActionData> &action_queue) {
 					pc->mm_target_object = Avatar::MM_TARGET_NONE;
 				}
 
+				if (touch) {
+					menu->touch_controls->slotUsed(i);
+					if (!action.instant_item)
+						pc->touchPowerUsed(i);
+				}
+
 				slot_fail_cooldown[i].reset(Timer::BEGIN);
 				action_queue.push_back(action);
 			}
@@ -751,6 +810,17 @@ void MenuActionBar::checkAction(std::vector<ActionData> &action_queue) {
 			}
 		}
 	}
+}
+
+/**
+ * Whether a power is used again and again while its button is held. Potions are not, as that would only waste them.
+ */
+bool MenuActionBar::doesRepeat(PowerID id) {
+	if (!powers->isValid(id))
+		return false;
+
+	const Power* power = powers->powers[id];
+	return power->new_state != Power::STATE_INSTANT || power->type == Power::TYPE_BLOCK;
 }
 
 /**
@@ -781,6 +851,16 @@ PowerID MenuActionBar::checkDrag(const Point& mouse) {
  * if clicking a menu, act as if the player pressed that menu's hotkey
  */
 void MenuActionBar::checkMenu(bool &menu_c, bool &menu_i, bool &menu_p, bool &menu_l) {
+	if (isHidden()) {
+		menu_c = menu->touch_controls->takeMenuTap(MENU_CHARACTER);
+		menu_i = menu->touch_controls->takeMenuTap(MENU_INVENTORY);
+		menu_p = menu->touch_controls->takeMenuTap(MENU_POWERS);
+		menu_l = menu->touch_controls->takeMenuTap(MENU_LOG);
+		if (menu_c || menu_i || menu_p || menu_l)
+			defocusTabLists();
+		return;
+	}
+
 	if (inpt->usingMouse() && (pc->using_main1 || pc->using_main2))
 		return;
 
@@ -846,6 +926,9 @@ void MenuActionBar::setItemCount(unsigned index, int count, bool is_equipped) {
 }
 
 bool MenuActionBar::isWithinSlots(const Point& mouse) {
+	if (isHidden())
+		return false;
+
 	for (unsigned i=0; i<slots_count; i++) {
 		if (slots[i] && Utils::isWithinRect(slots[i]->pos, mouse))
 			return true;
@@ -854,6 +937,9 @@ bool MenuActionBar::isWithinSlots(const Point& mouse) {
 }
 
 bool MenuActionBar::isWithinMenus(const Point& mouse) {
+	if (isHidden())
+		return false;
+
 	for (unsigned i=0; i<MENU_COUNT; i++) {
 		if (menus[i]->enabled && Utils::isWithinRect(menus[i]->pos, mouse))
 			return true;

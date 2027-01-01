@@ -70,9 +70,6 @@ private:
 	bool joystick_init;
 	bool text_input;
 
-	// the finger on the movement stick is not part of touch_fingers
-	bool stick_held;
-	SDL_FingerID stick_finger;
 
 	std::vector<int> gamepad_ids;
 	SDL_GameController* gamepad;

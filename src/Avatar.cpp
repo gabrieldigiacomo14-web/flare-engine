@@ -45,6 +45,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "MenuManager.h"
 #include "MessageEngine.h"
 #include "MenuMiniMap.h"
+#include "MenuTouchControls.h"
 #include "ModManager.h"
 #include "PowerManager.h"
 #include "RenderDevice.h"
@@ -60,7 +61,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 
 Avatar::Avatar()
 	: Entity()
-	, mm_key(settings->mouse_move_swap ? Input::MAIN2 : Input::MAIN1)
+	, mm_key(inpt->usingMouseMoveSwap() ? Input::MAIN2 : Input::MAIN1)
 	, mm_is_distant(false)
 	, path()
 	, prev_target()
@@ -71,6 +72,9 @@ Avatar::Avatar()
 	, path_found_fail_timer()
 	, mm_target(-1, -1)
 	, mm_target_desired(-1, -1)
+	, touch_walking(false)
+	, touch_approach(false)
+	, touch_attacked(false)
 	, hero_stats(NULL)
 	, charmed_stats(NULL)
 	, act_target()
@@ -90,6 +94,7 @@ Avatar::Avatar()
 	, feet_index(-1)
 	, mm_target_object(MM_TARGET_NONE)
 	, mm_target_object_pos()
+	, mm_slot(MenuActionBar::SLOT_MAIN1)
 	, block_xp_gain(false)
 {
 	power_cooldown_timers.resize(powers->powers.size(), NULL);
@@ -223,6 +228,7 @@ void Avatar::handleNewMap() {
 	mm_target_object_pos = stats.pos;
 
 	mm_target_object = MM_TARGET_NONE;
+	touch_walking = false;
 }
 
 /**
@@ -293,7 +299,7 @@ bool Avatar::pressing_move() {
 	else if (stats.effects.knockback_speed != 0) {
 		return false;
 	}
-	else if (settings->mouse_move) {
+	else if (inpt->usingMouseMove()) {
 		return mm_is_distant && !isNearMMtarget();
 	}
 	else {
@@ -311,10 +317,13 @@ void Avatar::set_direction() {
 	int old_dir = stats.direction;
 
 	// handle direction changes
-	if (settings->mouse_move) {
+	if (inpt->usingMouseMove()) {
 		if (mm_is_distant) {
 			if (inpt->pressing[mm_key] && (!inpt->lock[mm_key] || drag_walking)) {
-				FPoint mm_target_test = Utils::screenToMap(inpt->mouse.x, inpt->mouse.y, mapr->cam.pos.x, mapr->cam.pos.y);
+				Point mouse = Utils::viewToWorld(inpt->mouse);
+				FPoint mm_target_test = Utils::screenToMap(mouse.x, mouse.y, mapr->cam.pos.x, mapr->cam.pos.y);
+				if (inpt->usingTouchscreen())
+					mm_target_test = getReachable(mm_target_test);
 				if (mapr->collider.isValidPosition(mm_target_test.x, mm_target_test.y, stats.movement_type, MapCollision::COLLIDE_TYPE_HERO)) {
 					inpt->lock[mm_key] = true;
 					mm_target_desired = mm_target_test;
@@ -427,7 +436,7 @@ void Avatar::set_direction() {
 		if (eset->tileset.orientation == eset->tileset.TILESET_ORTHOGONAL && (press_up || press_down || press_left || press_right))
 			stats.direction = static_cast<unsigned char>((stats.direction == 7) ? 0 : stats.direction + 1);
 	}
-	if (settings->mouse_move) {
+	if (inpt->usingMouseMove()) {
 		// when using mouse move, we use a longer turn delay to prevent the movement from being "jittery" with too many direction changes
 		// however, we lower this delay if the player can't reach their destination before the next direction check
 		// this keeps the player's movement smooth for most of the journey towards a given point, although there is still some jitter as they near their destination.
@@ -462,7 +471,7 @@ void Avatar::set_direction() {
  */
 void Avatar::logic() {
 	bool restrict_power_use = false;
-	if (settings->mouse_move) {
+	if (inpt->usingMouseMove()) {
 		if(inpt->pressing[mm_key] && !inpt->pressing[Input::SHIFT] && !menu->act->isWithinSlots(inpt->mouse) && !menu->act->isWithinMenus(inpt->mouse)) {
 			restrict_power_use = true;
 		}
@@ -544,7 +553,7 @@ void Avatar::logic() {
 	block_xp_gain = (stats.hp == 0);
 
 	// assist mouse movement
-	mm_key = settings->mouse_move_swap ? Input::MAIN2 : Input::MAIN1;
+	mm_key = inpt->usingMouseMoveSwap() ? Input::MAIN2 : Input::MAIN1;
 	if (!inpt->pressing[mm_key]) {
 		drag_walking = false;
 	}
@@ -570,10 +579,11 @@ void Avatar::logic() {
 		transform_map = mapr->getFilename();
 	}
 
-	if (settings->mouse_move) {
+	if (inpt->usingMouseMove()) {
 		if (inpt->pressing[mm_key]) {
 			// prevents erratic behavior when mouse move is too close to player
-			FPoint target = Utils::screenToMap(inpt->mouse.x, inpt->mouse.y, mapr->cam.pos.x, mapr->cam.pos.y);
+			Point mouse = Utils::viewToWorld(inpt->mouse);
+			FPoint target = Utils::screenToMap(mouse.x, mouse.y, mapr->cam.pos.x, mapr->cam.pos.y);
 			if (stats.cur_state == StatBlock::ENTITY_MOVE) {
 				mm_is_distant = Utils::calcDist(stats.pos, target) >= eset->misc.mouse_move_deadzone_moving;
 			}
@@ -581,11 +591,29 @@ void Avatar::logic() {
 				mm_is_distant = Utils::calcDist(stats.pos, target) >= eset->misc.mouse_move_deadzone_not_moving;
 			}
 
+			if (inpt->usingTouchscreen()) {
+				if (!inpt->lock[mm_key] && restrict_power_use && !(cursor_enemy && !cursor_enemy->stats.hero_ally)) {
+					// this works during an attack, too. The hero goes as soon as it is over.
+					mm_target_object = MM_TARGET_NONE;
+					mm_target_desired = getReachable(target);
+					touch_walking = true;
+				}
+
+				// turn at once if the finger moves
+				if (abs(inpt->mouse.x - touch_finger.x) + abs(inpt->mouse.y - touch_finger.y) > 12) {
+					touch_finger = inpt->mouse;
+					set_dir_timer.reset(Timer::END);
+				}
+			}
+
 			if (!inpt->lock[mm_key]) {
-				if (settings->mouse_move_attack && cursor_enemy && !cursor_enemy->stats.hero_ally) {
+				if ((settings->mouse_move_attack || inpt->usingTouchscreen()) && cursor_enemy && !cursor_enemy->stats.hero_ally) {
 					inpt->lock[mm_key] = true;
 					lock_enemy = cursor_enemy;
 					mm_target_object = MM_TARGET_ENTITY;
+					mm_slot = MenuActionBar::SLOT_MAIN1;
+					mm_is_distant = true;
+					touch_walking = touch_approach = false;
 				}
 
 				if (!cursor_enemy) {
@@ -594,6 +622,23 @@ void Avatar::logic() {
 						mm_target_object = MM_TARGET_NONE;
 				}
 			}
+		}
+
+		// the button was let go, so this was the last attack
+		if (mm_target_object == MM_TARGET_ENTITY && touch_approach && touch_attacked && !menu->touch_controls->isSlotHeld(mm_slot))
+			stopWalking();
+
+		if (touch_walking && (stats.cur_state == StatBlock::ENTITY_STANCE || stats.cur_state == StatBlock::ENTITY_MOVE)) {
+			if (Utils::calcDist(stats.pos, touch_walk_pos) > 0.25f) {
+				touch_walk_pos = stats.pos;
+				touch_walk_timer.setDuration(settings->max_frames_per_sec * 3 / 4);
+			}
+			else if (touch_walk_timer.tick()) {
+				touch_walking = false;
+			}
+		}
+		else {
+			touch_walk_timer.reset(Timer::BEGIN);
 		}
 
 		if (lock_enemy) {
@@ -681,8 +726,8 @@ void Avatar::logic() {
 				setAnimation("stance");
 
 				// allowed to move or use powers?
-				if (settings->mouse_move) {
-					allowed_to_move = restrict_power_use && (!inpt->lock[mm_key] || drag_walking);
+				if (inpt->usingMouseMove()) {
+					allowed_to_move = (restrict_power_use && (!inpt->lock[mm_key] || drag_walking)) || (touch_walking && mm_target_object == MM_TARGET_NONE);
 					allowed_to_turn = allowed_to_move;
 
 					if ((inpt->pressing[mm_key] && inpt->pressing[Input::SHIFT])) {
@@ -704,7 +749,7 @@ void Avatar::logic() {
 
 				if (pressing_move() && allowed_to_move) {
 					if (move()) { // no collision
-						if (settings->mouse_move && inpt->pressing[mm_key]) {
+						if (inpt->usingMouseMove() && inpt->pressing[mm_key]) {
 							drag_walking = true;
 						}
 
@@ -732,17 +777,19 @@ void Avatar::logic() {
 
 				// handle transition to STANCE
 				if (!pressing_move()) {
+					if (isNearMMtarget())
+						touch_walking = false;
 					stats.cur_state = StatBlock::ENTITY_STANCE;
 					break;
 				}
 				else if (!move()) { // collide with wall
-					if (settings->mouse_move && !isNearMMtarget()) {
+					if (inpt->usingMouseMove() && !isNearMMtarget()) {
 						collided = true;
 					}
 					stats.cur_state = StatBlock::ENTITY_STANCE;
 					break;
 				}
-				else if ((settings->mouse_move || !settings->mouse_aim) && inpt->pressing[Input::SHIFT]) {
+				else if ((inpt->usingMouseMove() || !settings->mouse_aim) && inpt->pressing[Input::SHIFT]) {
 					// Shift should stop movement in some cases.
 					// With mouse_move, it allows the player to stop moving and begin attacking.
 					// With mouse_aim disabled, it allows the player to aim their attacks without having to move.
@@ -750,7 +797,7 @@ void Avatar::logic() {
 					break;
 				}
 
-				if (settings->mouse_move && inpt->pressing[mm_key] && (drag_walking || !inpt->lock[mm_key])) {
+				if (inpt->usingMouseMove() && inpt->pressing[mm_key] && (drag_walking || !inpt->lock[mm_key])) {
 					drag_walking = true;
 				}
 
@@ -1217,6 +1264,77 @@ bool Avatar::isNearMMtarget() {
 
 void Avatar::setDesiredMMTarget(FPoint& target) {
 	mm_target = mm_target_desired = target;
+}
+
+/**
+ * The place itself, or the one closest to it on the straight way from there to the hero. Fingers often land on trees and walls.
+ */
+FPoint Avatar::getReachable(const FPoint& target) {
+	const int steps = static_cast<int>(Utils::calcDist(stats.pos, target) * 4.f);
+	FPoint p(target);
+
+	for (int i = 0; i < steps; ++i) {
+		float part = static_cast<float>(i) / static_cast<float>(steps);
+		p.x = target.x + (stats.pos.x - target.x) * part;
+		p.y = target.y + (stats.pos.y - target.y) * part;
+		if (mapr->collider.isValidPosition(p.x, p.y, stats.movement_type, MapCollision::COLLIDE_TYPE_HERO))
+			return p;
+	}
+
+	return stats.pos;
+}
+
+void Avatar::stopWalking() {
+	lock_enemy = NULL;
+	mm_target_object = MM_TARGET_NONE;
+	touch_walking = touch_approach = false;
+	path.clear();
+	setDesiredMMTarget(stats.pos);
+}
+
+/**
+ * What the buttons of the touch controls aim at
+ */
+Entity* Avatar::getTouchFoe() {
+	if (mm_target_object == MM_TARGET_ENTITY && lock_enemy && lock_enemy->stats.hp > 0)
+		return lock_enemy;
+
+	return entitym->getNearestFoe(stats.pos);
+}
+
+/**
+ * Returns false if the power reaches the enemy from here. Otherwise the hero goes there and uses it then.
+ */
+bool Avatar::approach(Entity* foe, unsigned slot, PowerID power_index) {
+	const float max_distance = 8.f;
+
+	// some powers have nothing to do with a distance, and a finger on the map has the last word about where to go
+	if (!powers->isValid(power_index) || powers->powers[power_index]->combat_range <= 0 || inpt->pressing[mm_key])
+		return false;
+
+	if (powers->checkCombatRange(power_index, &stats, foe->stats.pos) && mapr->collider.lineOfSight(stats.pos.x, stats.pos.y, foe->stats.pos.x, foe->stats.pos.y))
+		return false;
+
+	if (Utils::calcDist(stats.pos, foe->stats.pos) > max_distance)
+		return false;
+
+	if (mm_target_object != MM_TARGET_ENTITY || lock_enemy != foe || mm_slot != slot) {
+		lock_enemy = foe;
+		mm_target_object = MM_TARGET_ENTITY;
+		mm_target_object_pos = foe->stats.pos;
+		mm_slot = slot;
+		mm_is_distant = true;
+		touch_walking = touch_attacked = false;
+		touch_approach = true;
+	}
+	return true;
+}
+
+void Avatar::touchPowerUsed(unsigned slot) {
+	if (!inpt->pressing[mm_key])
+		touch_walking = false;
+	if (slot == mm_slot)
+		touch_attacked = true;
 }
 
 Avatar::~Avatar() {

@@ -94,6 +94,7 @@ public:
 	void checkAction(std::vector<ActionData> &action_queue);
 	void pushAction(ActionData& action, std::vector<ActionData>& action_queue, const FPoint* target, bool have_aim);
 	PowerID checkDrag(const Point& mouse);
+	bool doesRepeat(PowerID id);
 	void checkMenu(bool &menu_c, bool &menu_i, bool &menu_p, bool &menu_l);
 	void drop(const Point& mouse, PowerID power_index, bool rearranging);
 	void actionReturn(PowerID power_index);
@@ -106,7 +107,7 @@ public:
 	void renderTooltips(const Point& position);
 	bool isWithinSlots(const Point& mouse);
 	bool isWithinMenus(const Point& mouse);
-	bool isAiming() { return twostep_slot != -1; }
+	bool isHidden(); // the touch controls have taken its place
 	void addPower(const PowerID id, const PowerID target_id);
 
 	WidgetSlot* getSlotFromPosition(const Point& position);

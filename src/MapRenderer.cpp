@@ -363,6 +363,7 @@ void calculatePriosOrtho(std::vector<Renderable> &r) {
 void MapRenderer::render(std::vector<Renderable> &r, std::vector<Renderable> &r_dead) {
 	drawn_hero = false;
 
+	render_device->beginWorld();
 	map_parallax.render(cam.shake, "");
 
 	hero_bounds = Rect();
@@ -402,6 +403,9 @@ void MapRenderer::render(std::vector<Renderable> &r, std::vector<Renderable> &r_
 		std::sort(r_dead.begin(), r_dead.end(), priocompare);
 		renderIso(r, r_dead);
 	}
+	render_device->endWorld();
+
+	checkTooltip();
 }
 
 void MapRenderer::drawRenderable(std::vector<Renderable>::iterator r_cursor) {
@@ -423,8 +427,8 @@ void MapRenderer::renderIsoLayer(const Map_Layer& layerdata, const TileSet& tile
 	int_fast16_t j; // second index of the map array
 	Point dest;
 	const Point upperleft(Utils::screenToMap(0, 0, cam.shake.x, cam.shake.y));
-	const int_fast16_t max_tiles_width =   static_cast<int_fast16_t>((settings->view_w / eset->tileset.tile_w) + 2*tset.max_size_x);
-	const int_fast16_t max_tiles_height = static_cast<int_fast16_t>((2 * settings->view_h / eset->tileset.tile_h) + 2*(tset.max_size_y+1));
+	const int_fast16_t max_tiles_width =   static_cast<int_fast16_t>((settings->world_w / eset->tileset.tile_w) + 2*tset.max_size_x);
+	const int_fast16_t max_tiles_height = static_cast<int_fast16_t>((2 * settings->world_h / eset->tileset.tile_h) + 2*(tset.max_size_y+1));
 
 	j = static_cast<int_fast16_t>(upperleft.y - tset.max_size_y/2 + tset.max_size_x);
 	i = static_cast<int_fast16_t>(upperleft.x - tset.max_size_y/2 - tset.max_size_x);
@@ -546,8 +550,8 @@ void MapRenderer::renderIsoFrontObjects(std::vector<Renderable> &r) {
 	Point dest;
 
 	const Point upperleft(Utils::screenToMap(0, 0, cam.shake.x, cam.shake.y));
-	const int_fast16_t max_tiles_width = static_cast<int_fast16_t>((settings->view_w / eset->tileset.tile_w) + 2 * tset.max_size_x);
-	const int_fast16_t max_tiles_height = static_cast<int_fast16_t>(((settings->view_h / eset->tileset.tile_h) + 2 * tset.max_size_y)*2);
+	const int_fast16_t max_tiles_width = static_cast<int_fast16_t>((settings->world_w / eset->tileset.tile_w) + 2 * tset.max_size_x);
+	const int_fast16_t max_tiles_height = static_cast<int_fast16_t>(((settings->world_h / eset->tileset.tile_h) + 2 * tset.max_size_y)*2);
 
 	std::vector<Renderable>::iterator r_cursor = r.begin();
 	std::vector<Renderable>::iterator r_end = r.end();
@@ -863,8 +867,6 @@ void MapRenderer::renderIso(std::vector<Renderable> &r, std::vector<Renderable> 
 		index++;
 	}
 
-	checkTooltip();
-
 	drawDevHUD();
 	drawDevCursor();
 }
@@ -876,8 +878,8 @@ void MapRenderer::renderOrthoLayer(const Map_Layer& layerdata, const TileSet& ti
 
 	short int startj = static_cast<short int>(std::max(0, upperleft.y));
 	short int starti = static_cast<short int>(std::max(0, upperleft.x));
-	const short max_tiles_width =  std::min(w, static_cast<short unsigned int>(starti + (settings->view_w / eset->tileset.tile_w) + 2 * tset.max_size_x));
-	const short max_tiles_height = std::min(h, static_cast<short unsigned int>(startj + (settings->view_h / eset->tileset.tile_h) + 2 * tset.max_size_y));
+	const short max_tiles_width =  std::min(w, static_cast<short unsigned int>(starti + (settings->world_w / eset->tileset.tile_w) + 2 * tset.max_size_x));
+	const short max_tiles_height = std::min(h, static_cast<short unsigned int>(startj + (settings->world_h / eset->tileset.tile_h) + 2 * tset.max_size_y));
 
 	short int i;
 	short int j;
@@ -977,8 +979,8 @@ void MapRenderer::renderOrthoFrontObjects(std::vector<Renderable> &r) {
 
 	short int startj = static_cast<short int>(std::max(0, upperleft.y));
 	short int starti = static_cast<short int>(std::max(0, upperleft.x));
-	const short max_tiles_width  = std::min(w, static_cast<short unsigned int>(starti + (settings->view_w / eset->tileset.tile_w) + 2 * tset.max_size_x));
-	const short max_tiles_height = std::min(h, static_cast<short unsigned int>(startj + (settings->view_h / eset->tileset.tile_h) + 2 * tset.max_size_y));
+	const short max_tiles_width  = std::min(w, static_cast<short unsigned int>(starti + (settings->world_w / eset->tileset.tile_w) + 2 * tset.max_size_x));
+	const short max_tiles_height = std::min(h, static_cast<short unsigned int>(startj + (settings->world_h / eset->tileset.tile_h) + 2 * tset.max_size_y));
 
 	while (r_cursor != r_end && static_cast<int>(r_cursor->map_pos.y) < startj)
 		++r_cursor;
@@ -1102,8 +1104,6 @@ void MapRenderer::renderOrtho(std::vector<Renderable> &r, std::vector<Renderable
 		map_parallax.render(cam.shake, layernames[index]);
 		index++;
 	}
-
-	checkTooltip();
 
 	drawDevHUD();
 	drawDevCursor();
@@ -1241,7 +1241,7 @@ void MapRenderer::checkHotspots() {
 
 	show_tooltip = false;
 
-	Point mouse_pos = inpt->mouse;
+	Point mouse_pos = Utils::viewToWorld(inpt->mouse);
 	// we may have targeted a once distant event while using mouse-move
 	// if so, we want to automatically interact with it without requiring any mouse clicks
 	bool mouse_move_target = pc->mm_target_object == Avatar::MM_TARGET_EVENT && pc->isNearMMtarget();
@@ -1253,7 +1253,7 @@ void MapRenderer::checkHotspots() {
 		pc->stats.cur_state = StatBlock::ENTITY_MOVE;
 	}
 
-	int interact_key = (settings->mouse_move && settings->mouse_move_swap) ? Input::MAIN2 : Input::MAIN1;
+	int interact_key = (inpt->usingMouseMove() && inpt->usingMouseMoveSwap()) ? Input::MAIN2 : Input::MAIN1;
 
 	// work backwards through events because events can be erased in the loop.
 	// this prevents the iterator from becoming invalid.
@@ -1348,7 +1348,7 @@ void MapRenderer::checkHotspots() {
 						if (eventm->executeEvent(*it))
 							it = events.erase(it);
 					}
-					else if (settings->mouse_move) {
+					else if (inpt->usingMouseMove()) {
 						if (is_npc) {
 							curs->setCursor(CursorManager::CURSOR_TALK);
 						}
@@ -1433,7 +1433,7 @@ void MapRenderer::checkNearestEvent() {
 
 void MapRenderer::checkTooltip() {
 	if (show_tooltip && settings->show_hud && !(settings->dev_mode && menu->devconsole->visible))
-		tip->render(tip_buf, tip_pos, TooltipData::STYLE_TOPLABEL);
+		tip->render(tip_buf, Utils::worldToView(tip_pos), TooltipData::STYLE_TOPLABEL);
 }
 
 void MapRenderer::createTooltip(EventComponent *ec) {
@@ -1514,7 +1514,8 @@ void MapRenderer::drawDevCursor() {
 		return;
 
 	Color dev_cursor_color = Color(255,255,0,255);
-	FPoint target = Utils::screenToMap(inpt->mouse.x,  inpt->mouse.y, cam.shake.x, cam.shake.y);
+	Point mouse = Utils::viewToWorld(inpt->mouse);
+	FPoint target = Utils::screenToMap(mouse.x, mouse.y, cam.shake.x, cam.shake.y);
 
 	if (!collider.isOutsideMap(floorf(target.x), floorf(target.y))) {
 		if (eset->tileset.orientation == eset->tileset.TILESET_ORTHOGONAL) {

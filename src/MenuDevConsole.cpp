@@ -267,7 +267,8 @@ void MenuDevConsole::logic() {
 
 		if (inpt->pressing[Input::MAIN2] && !inpt->lock[Input::MAIN2] && !mouse_in_window) {
 			inpt->lock[Input::MAIN2] = true;
-			target = Utils::screenToMap(inpt->mouse.x,  inpt->mouse.y, mapr->cam.pos.x, mapr->cam.pos.y);
+			Point mouse = Utils::viewToWorld(inpt->mouse);
+			target = Utils::screenToMap(mouse.x, mouse.y, mapr->cam.pos.x, mapr->cam.pos.y);
 
 			log_history->addSeparator();
 
