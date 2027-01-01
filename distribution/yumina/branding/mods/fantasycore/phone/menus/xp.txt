@@ -1,0 +1,10 @@
+pos=12,78,256,16
+bar_pos=0,0,256,16
+bar_fill_size=246,6
+align=topleft
+bar_fill_offset=5,5
+orientation=0
+text_pos=128,16,center,top
+
+bar_gfx=images/menus/bar_xp.png
+bar_gfx_background=images/menus/bar_xp_background.png

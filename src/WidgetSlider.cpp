@@ -91,7 +91,7 @@ bool WidgetSlider::checkClickAt(int x, int y) {
 	Point mouse(x, y);
 	//	We are just grabbing the knob
 	if (!pressed && inpt->pressing[Input::MAIN1] && !inpt->lock[Input::MAIN1]) {
-		if (Utils::isWithinRect(pos_knob, mouse)) {
+		if (Utils::isWithinReach(pos_knob, mouse)) {
 			pressed = true;
 			inpt->lock[Input::MAIN1] = true;
 			snd->play(sound_activate, "widget_activate", snd->NO_POS, !snd->LOOP);

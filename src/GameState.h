@@ -25,7 +25,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 
 class GameState {
 public:
-	GameState();
+	explicit GameState(bool phone_view = false);
 	GameState(const GameState& other);
 	GameState& operator=(const GameState& other);
 	virtual ~GameState();

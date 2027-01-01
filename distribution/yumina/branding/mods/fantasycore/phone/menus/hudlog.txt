@@ -1,0 +1,2 @@
+pos=12,-96,400,220
+align=bottomleft

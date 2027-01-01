@@ -272,6 +272,14 @@ std::string ModManager::locate(const std::string& _filename) {
 	return test_path;
 }
 
+std::string ModManager::phoneVersion(const std::string& filename) {
+	if (!settings->phone_layout || (filename.compare(0, 6, "menus/") != 0 && filename.compare(0, 13, "images/menus/") != 0))
+		return filename;
+
+	std::string phone_filename = "phone/" + filename;
+	return locate(phone_filename).empty() ? filename : phone_filename;
+}
+
 void amendPathToVector(const std::string &path, std::vector<std::string> &vec) {
 	if (Filesystem::pathExists(path)) {
 		if (Filesystem::isDirectory(path)) {

@@ -153,6 +153,7 @@ namespace Utils {
 	unsigned char calcDirection(float x0, float y0, float x1, float y1);
 	bool isWithinRadius(const FPoint& center, float radius, const FPoint& target);
 	bool isWithinRect(const Rect& r, const Point& target);
+	bool isWithinReach(const Rect& r, const Point& target);
 
 	std::string abbreviateKilo(int amount);
 	void alignToScreenEdge(int alignment, Rect *r);

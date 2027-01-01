@@ -356,6 +356,18 @@ bool Utils::isWithinRadius(const FPoint& center, float radius, const FPoint& tar
 /**
  * is target within the area defined by rectangle r?
  */
+/**
+ * The same for small things to click on. On phones, a finger may miss them a little.
+ */
+bool Utils::isWithinReach(const Rect& r, const Point& target) {
+	if (!settings->phone_layout || !settings->phone_view)
+		return isWithinRect(r, target);
+
+	int extra_w = std::max((eset->resolutions.icon_size - r.w) / 2, 0);
+	int extra_h = std::max((eset->resolutions.icon_size - r.h) / 2, 0);
+	return isWithinRect(Rect(r.x - extra_w, r.y - extra_h, r.w + extra_w * 2, r.h + extra_h * 2), target);
+}
+
 bool Utils::isWithinRect(const Rect& r, const Point& target) {
 	return target.x >= r.x && target.y >= r.y && target.x < r.x+r.w && target.y < r.y+r.h;
 }

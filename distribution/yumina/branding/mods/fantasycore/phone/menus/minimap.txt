@@ -1,0 +1,9 @@
+# the button for the options is one of the touch controls
+pos=0,0,176,208
+align=topright
+background=images/menus/minimap.png
+
+map_pos=4,36,168,168
+text_pos=172,0,right,top
+
+default_zoom_level=3

@@ -32,6 +32,7 @@ MenuTouchControls::MenuTouchControls()
 	, round_button(loadPicture("images/menus/touch_button.png"))
 	, menu_button(loadPicture("images/menus/touch_menu.png"))
 	, menu_icons(loadPicture("images/menus/actionbar_trim.png"))
+	, options_icon(loadPicture("images/menus/buttons/button_config.png"))
 	, prev_touch_scale(settings->touch_scale)
 {
 	visible = false;
@@ -51,10 +52,11 @@ MenuTouchControls::MenuTouchControls()
 	addSlot(8, -382, -134, 37);
 	addSlot(9, -344, -216, 37);
 
-	for (int i = 0; i < MenuActionBar::MENU_COUNT; ++i) {
+	const int menu_count = static_cast<int>(MenuActionBar::MENU_COUNT);
+	for (int i = 0; i <= menu_count; ++i) {
 		Button button = Button();
 		button.slot = -1;
-		button.menu = i;
+		button.menu = (i == menu_count) ? MENU_OPTIONS : i;
 		button.offset.x = 48 + i * 76;
 		button.offset.y = -48;
 		button.size = 36;
@@ -97,6 +99,8 @@ void MenuTouchControls::align() {
 }
 
 bool MenuTouchControls::isShown(const Button& button) {
+	if (button.menu == MENU_OPTIONS)
+		return true;
 	if (button.menu != -1)
 		return menu->act->menus[button.menu]->enabled;
 
@@ -260,6 +264,20 @@ void MenuTouchControls::render() {
 		if (!isShown(button))
 			continue;
 
+		if (button.menu == MENU_OPTIONS) {
+			renderPicture(menu_button, button);
+			if (options_icon) {
+				// the gear, without the frame of this small button
+				const int w = options_icon->getGraphicsWidth() - 16;
+				const int h = options_icon->getGraphicsHeight() / 4 - 8;
+				options_icon->setClip(8, 4, w, h);
+				options_icon->setDest(0, 0);
+				render_device->setDrawScale(static_cast<float>(button.radius * 2 - 12) / static_cast<float>(w), Point(w / 2, h / 2), button.center);
+				render_device->render(options_icon);
+			}
+			continue;
+		}
+
 		WidgetSlot *slot = (button.menu != -1) ? menu->act->menus[button.menu] : menu->act->slots[button.slot];
 		Point slot_center(slot->pos.x + icon_size / 2, slot->pos.y + icon_size / 2);
 
@@ -291,4 +309,5 @@ MenuTouchControls::~MenuTouchControls() {
 	delete round_button;
 	delete menu_button;
 	delete menu_icons;
+	delete options_icon;
 }

@@ -110,7 +110,7 @@ bool WidgetInput::checkClick(const Point& mouse) {
 	if (pressed && !inpt->lock[Input::MAIN1]) {
 		pressed = false;
 
-		if (Utils::isWithinRect(pos, mouse)) {
+		if (Utils::isWithinReach(pos, mouse)) {
 			snd->play(sound_activate, "widget_activate", snd->NO_POS, !snd->LOOP);
 
 			// activate upon release
@@ -122,7 +122,7 @@ bool WidgetInput::checkClick(const Point& mouse) {
 
 	// detect new click
 	if (inpt->pressing[Input::MAIN1]) {
-		if (Utils::isWithinRect(pos, mouse)) {
+		if (Utils::isWithinReach(pos, mouse)) {
 
 			inpt->lock[Input::MAIN1] = true;
 			pressed = true;
@@ -172,7 +172,7 @@ bool WidgetInput::logicAt(int x, int y) {
 
 	// if clicking elsewhere unfocus the text box
 	if (inpt->pressing[Input::MAIN1]) {
-		if (!Utils::isWithinRect(pos, mouse)) {
+		if (!Utils::isWithinReach(pos, mouse)) {
 			edit_mode = false;
 		}
 	}

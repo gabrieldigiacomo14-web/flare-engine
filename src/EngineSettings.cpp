@@ -325,6 +325,9 @@ void EngineSettings::Resolutions::load() {
 		Utils::logError("EngineSettings: icon_size is undefined. Setting it to 32.");
 		icon_size = 32;
 	}
+
+	config_frame_w = frame_w;
+	config_frame_h = frame_h;
 }
 
 void EngineSettings::Gameplay::load() {

@@ -505,7 +505,8 @@ void Scene::render() {
 }
 
 GameStateCutscene::GameStateCutscene(GameState *game_state)
-	: previous_gamestate(game_state)
+	: GameState(true)
+	, previous_gamestate(game_state)
 	, scene_index(0)
 	, initialized(false)
 	, status(Scene::NO_CHANGE)

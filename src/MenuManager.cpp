@@ -761,7 +761,7 @@ void MenuManager::logic() {
 			}
 		}
 	}
-	if (mini->clicked_config) {
+	if (mini->clicked_config || touch_controls->takeMenuTap(MenuTouchControls::MENU_OPTIONS)) {
 		mini->clicked_config = false;
 		showExitMenu();
 	}

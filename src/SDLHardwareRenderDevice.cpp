@@ -40,6 +40,15 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "WebHost.h"
 
 namespace {
+	void setMinimumSize(SDL_Window* window, int w, int h) {
+#ifndef __EMSCRIPTEN__
+		// the page decides about the size there
+		SDL_SetWindowMinimumSize(window, w, h);
+#else
+		if (!window || w || h) {} // suppress unused parameter warning
+#endif
+	}
+
 	// Images are measured in pixels of the view. On phones, the textures of text and of everything else that the game draws
 	// itself have more than one pixel for each of those, as many as the screen has. This copies between any two of them.
 	void copyTexture(SDL_Renderer* renderer, SDL_Texture* src, float src_density, const Rect& src_rect, float dest_density, const SDL_FRect& dest_rect) {
@@ -441,7 +450,7 @@ int SDLHardwareRenderDevice::createContextInternal() {
 					SDL_SetHintWithPriority(SDL_HINT_RENDER_SCALE_QUALITY, "0", SDL_HINT_OVERRIDE);
 			}
 
-			SDL_SetWindowMinimumSize(window, eset->resolutions.min_screen_w, eset->resolutions.min_screen_h);
+			setMinimumSize(window, eset->resolutions.min_screen_w, eset->resolutions.min_screen_h);
 			// setting minimum size might move the window, so set position again
 			SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 
@@ -484,7 +493,7 @@ int SDLHardwareRenderDevice::createContextInternal() {
 		if (min_screen.x != eset->resolutions.min_screen_w || min_screen.y != eset->resolutions.min_screen_h) {
 			min_screen.x = eset->resolutions.min_screen_w;
 			min_screen.y = eset->resolutions.min_screen_h;
-			SDL_SetWindowMinimumSize(window, eset->resolutions.min_screen_w, eset->resolutions.min_screen_h);
+			setMinimumSize(window, eset->resolutions.min_screen_w, eset->resolutions.min_screen_h);
 			SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 		}
 
@@ -571,7 +580,7 @@ int SDLHardwareRenderDevice::render(Sprite *r) {
 	m_dest.h = m_clip.h;
 
 	SDL_FRect dest = destRect(m_dest.x, m_dest.y, m_dest.w, m_dest.h);
-	if (draw_scale != 1.f) {
+	if (draw_scale != 1.f || draw_from.x != draw_to.x || draw_from.y != draw_to.y) {
 		dest.x = static_cast<float>(draw_to.x) + (dest.x - static_cast<float>(draw_from.x)) * draw_scale;
 		dest.y = static_cast<float>(draw_to.y) + (dest.y - static_cast<float>(draw_from.y)) * draw_scale;
 		dest.w *= draw_scale;
@@ -786,7 +795,9 @@ void SDLHardwareRenderDevice::updateTitleBar() {
 	if (titlebar_icon) SDL_SetWindowIcon(window, titlebar_icon);
 }
 
-Image *SDLHardwareRenderDevice::loadImage(const std::string& filename, int error_type) {
+Image *SDLHardwareRenderDevice::loadImage(const std::string& _filename, int error_type) {
+	const std::string filename = mods->phoneVersion(_filename);
+
 	// lookup image in cache
 	Image *img;
 	img = cacheLookup(filename);
@@ -831,6 +842,8 @@ void SDLHardwareRenderDevice::getWindowSize(short unsigned *screen_w, short unsi
 void SDLHardwareRenderDevice::windowResize() {
 	windowResizeInternal();
 
+	// the logical size belongs to the current target. SDL also uses the one of the window for the position of the mouse.
+	SDL_SetRenderTarget(renderer, NULL);
 	SDL_RenderSetLogicalSize(renderer, settings->view_w, settings->view_h);
 
 	// Phones have small screens with many pixels. Use them all, or text that is drawn for the small view looks blurred.
@@ -879,7 +892,7 @@ void SDLHardwareRenderDevice::setFullscreen(bool enable_fullscreen) {
 				SDL_SetWindowFullscreen(window, 0);
 
 				// restore window to the default size
-				SDL_SetWindowMinimumSize(window, eset->resolutions.min_screen_w, eset->resolutions.min_screen_h);
+				setMinimumSize(window, eset->resolutions.min_screen_w, eset->resolutions.min_screen_h);
 				SDL_SetWindowSize(window, eset->resolutions.min_screen_w, eset->resolutions.min_screen_h);
 				windowResize();
 				// setting minimum size might move the window, so set position again

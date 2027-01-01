@@ -23,7 +23,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "Settings.h"
 #include "SharedResources.h"
 
-GameState::GameState()
+GameState::GameState(bool phone_view)
 	: hasMusic(false)
 	, has_background(true)
 	, has_frame_background(false)
@@ -36,10 +36,10 @@ GameState::GameState()
 	, exitRequested(false)
 	, loading_tip(new WidgetTooltip())
 {
-	loading_tip_buf.addText(msg->get("Loading..."));
+	// before anything is placed on the screen. This state is made for the screens of phones, or not.
+	render_device->setPhoneView(phone_view);
 
-	// only GameStatePlay has something else to show on phones
-	render_device->setPhoneView(false);
+	loading_tip_buf.addText(msg->get("Loading..."));
 }
 
 GameState::GameState(const GameState& other) {

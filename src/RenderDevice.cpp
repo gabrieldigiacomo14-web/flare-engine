@@ -378,7 +378,7 @@ void RenderDevice::windowResizeInternal() {
 	settings->view_w = static_cast<unsigned short>(static_cast<float>(settings->screen_w) * settings->view_scaling);
 
 	// letterbox if too tall
-	short unsigned min_screen_w = std::max(eset->resolutions.min_screen_w, eset->resolutions.frame_w);
+	short unsigned min_screen_w = std::max(eset->resolutions.min_screen_w, eset->resolutions.config_frame_w);
 	if (settings->view_w < min_screen_w) {
 		settings->view_w = min_screen_w;
 		settings->view_scaling = static_cast<float>(settings->view_w) / static_cast<float>(settings->screen_w);
@@ -390,7 +390,13 @@ void RenderDevice::windowResizeInternal() {
 		settings->phone_layout = (settings->touchscreen && short_side < PHONE_MAX_SIZE);
 	}
 
+	eset->resolutions.frame_w = eset->resolutions.config_frame_w;
+	eset->resolutions.frame_h = eset->resolutions.config_frame_h;
+
 	if (settings->phone_layout && settings->phone_view) {
+		eset->resolutions.frame_w = PHONE_MIN_VIEW_W;
+		eset->resolutions.frame_h = PHONE_MIN_VIEW_H;
+
 		// Icons, and with them most buttons, get the size of a fingertip. The result is as high as the menus for phones need it, at least.
 		float view_h = static_cast<float>(settings->screen_h) * static_cast<float>(eset->resolutions.icon_size) / FINGER_SIZE;
 		settings->view_h = static_cast<unsigned short>(std::min(std::max(view_h, static_cast<float>(PHONE_MIN_VIEW_H)), static_cast<float>(PHONE_MIN_VIEW_W)));
@@ -438,6 +444,14 @@ void RenderDevice::setDrawScale(float scale, const Point& from, const Point& to)
 	draw_scale = scale;
 	draw_from = from;
 	draw_to = to;
+}
+
+void RenderDevice::renderScaled(Sprite* sprite, const Rect& dest) {
+	sprite->setClip(0, 0, sprite->getGraphicsWidth(), sprite->getGraphicsHeight());
+	sprite->setDest(dest.x, dest.y);
+	setDrawScale(static_cast<float>(dest.w) / static_cast<float>(sprite->getGraphicsWidth()), Point(dest.x, dest.y), Point(dest.x, dest.y));
+	render(sprite);
+	setDrawScale(1.f, Point(), Point());
 }
 
 void RenderDevice::setPhoneView(bool enable) {

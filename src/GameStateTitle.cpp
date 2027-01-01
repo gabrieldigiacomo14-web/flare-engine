@@ -46,7 +46,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "WebHost.h"
 
 GameStateTitle::GameStateTitle()
-	: GameState()
+	: GameState(true)
 	, logo(NULL)
 	, button_play(new WidgetButton(WidgetButton::DEFAULT_FILE))
 	, button_exit(new WidgetButton(WidgetButton::DEFAULT_FILE))

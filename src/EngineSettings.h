@@ -85,6 +85,8 @@ public:
 
 		unsigned short frame_w;
 		unsigned short frame_h;
+		unsigned short config_frame_w; // phones have another frame, see RenderDevice::windowResizeInternal()
+		unsigned short config_frame_h;
 		unsigned short icon_size;
 		unsigned short min_screen_w;
 		unsigned short min_screen_h;

@@ -1,0 +1,3 @@
+pos=12,100,0,0
+align=topleft
+vertical=false

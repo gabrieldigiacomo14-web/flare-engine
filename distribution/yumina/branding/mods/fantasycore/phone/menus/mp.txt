@@ -1,0 +1,9 @@
+pos=8,42,340,32
+bar_pos=0,0,340,32
+bar_fill_size=306,26
+align=topleft
+bar_fill_offset=17,3
+orientation=0
+
+bar_gfx=images/menus/bar_mp.png
+bar_gfx_background=images/menus/bar_mp_background.png

@@ -30,7 +30,7 @@ class MenuTouchControls : public Menu {
 private:
 	struct Button {
 		int slot;      // of the action bar, or -1
-		int menu;      // MenuActionBar::MENU_*, or -1
+		int menu;      // MenuActionBar::MENU_*, MENU_OPTIONS or -1
 		Point offset;  // of the center from the corner of the screen, at the normal size
 		int size;      // radius of a round button, or half of the width of a square one
 		Point center;
@@ -58,10 +58,13 @@ private:
 	Sprite *round_button;
 	Sprite *menu_button;
 	Sprite *menu_icons;
+	Sprite *options_icon;
 
 	float prev_touch_scale;
 
 public:
+	static const int MENU_OPTIONS = -2;
+
 	MenuTouchControls();
 	~MenuTouchControls();
 

@@ -143,7 +143,7 @@ bool WidgetButton::checkClickAt(int x, int y) {
 	checkTooltip(mouse);
 
 	// Change the hover state
-	hover = Utils::isWithinRect(pos, mouse) && inpt->usingMouse();
+	hover = Utils::isWithinReach(pos, mouse) && inpt->usingMouse();
 
 	// disabled buttons can't be clicked;
 	if (!enabled) return false;
@@ -153,7 +153,7 @@ bool WidgetButton::checkClickAt(int x, int y) {
 	if (!inpt->usingMouse() && inpt->lock[Input::ACCEPT]) return false;
 
 	// main click released, so the button state goes back to unpressed
-	if (pressed && !inpt->lock[Input::MAIN1] && (!inpt->lock[Input::ACCEPT] || inpt->usingMouse()) && (Utils::isWithinRect(pos, mouse) || activated)) {
+	if (pressed && !inpt->lock[Input::MAIN1] && (!inpt->lock[Input::ACCEPT] || inpt->usingMouse()) && (Utils::isWithinReach(pos, mouse) || activated)) {
 		activated = false;
 		pressed = false;
 		snd->play(sound_activate, "widget_activate", snd->NO_POS, !snd->LOOP);
@@ -164,7 +164,7 @@ bool WidgetButton::checkClickAt(int x, int y) {
 
 	// detect new click
 	if (inpt->pressing[Input::MAIN1]) {
-		if (Utils::isWithinRect(pos, mouse)) {
+		if (Utils::isWithinReach(pos, mouse)) {
 
 			inpt->lock[Input::MAIN1] = true;
 			pressed = true;
@@ -241,7 +241,7 @@ void WidgetButton::refresh() {
 }
 
 void WidgetButton::checkTooltip(const Point& mouse) {
-	if (inpt->usingMouse() && Utils::isWithinRect(pos, mouse) && tooltip != "") {
+	if (inpt->usingMouse() && Utils::isWithinReach(pos, mouse) && tooltip != "") {
 		TooltipData tip_data;
 		tip_data.addText(tooltip);
 		Point new_mouse(mouse.x + local_frame.x - local_offset.x, mouse.y + local_frame.y - local_offset.y);

@@ -260,6 +260,9 @@ public:
 	/** Sprites at the point "from" are drawn at the point "to" and bigger or smaller, until it is reset with a scale of 1 */
 	void setDrawScale(float scale, const Point& from, const Point& to);
 
+	// draws the whole picture as wide as dest
+	void renderScaled(Sprite* sprite, const Rect& dest);
+
 	/** Switches between the view for phones and the normal one. Does nothing on other devices. */
 	void setPhoneView(bool enable);
 	virtual void setBackgroundColor(Color color);

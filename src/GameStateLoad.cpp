@@ -66,7 +66,7 @@ GameSlot::GameSlot()
 GameSlot::~GameSlot() {
 }
 
-GameStateLoad::GameStateLoad() : GameState()
+GameStateLoad::GameStateLoad() : GameState(true)
 	, slots_background(NULL)
 	, slots_selection(NULL)
 	, portrait_border(NULL)
@@ -962,11 +962,18 @@ void GameStateLoad::render() {
 
 	// portrait
 	if (selected_slot >= 0 && portrait != NULL && portrait_border != NULL) {
-		render_device->render(portrait);
 		dest.x = portrait->getDest().x;
 		dest.y = portrait->getDest().y;
-		portrait_border->setDestFromRect(dest);
-		render_device->render(portrait_border);
+		if (settings->phone_view) {
+			dest.w = portrait_dest.w;
+			render_device->renderScaled(portrait, dest);
+			render_device->renderScaled(portrait_border, dest);
+		}
+		else {
+			render_device->render(portrait);
+			portrait_border->setDestFromRect(dest);
+			render_device->render(portrait_border);
+		}
 	}
 
 	std::stringstream ss;

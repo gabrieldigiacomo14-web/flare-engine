@@ -62,6 +62,7 @@ FLARE.  If not, see http://www.gnu.org/licenses/
 #include "MenuRegionTitle.h"
 #include "MenuStash.h"
 #include "MenuTalker.h"
+#include "MenuTouchControls.h"
 #include "MenuVendor.h"
 #include "ModManager.h"
 #include "NPC.h"
@@ -85,7 +86,7 @@ namespace {
 }
 
 GameStatePlay::GameStatePlay()
-	: GameState()
+	: GameState(true)
 	, enemy(NULL)
 	, npc_id(-1)
 	, is_first_map_load(true)

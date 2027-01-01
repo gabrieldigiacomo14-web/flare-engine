@@ -82,6 +82,9 @@ public:
 	// filename was found.
 	std::string locate(const std::string& _filename);
 
+	// The version for phones of a file in menus/ or images/menus/, if there is one and this is a phone. They are in phone/.
+	std::string phoneVersion(const std::string& filename);
+
 	// Returns a list of filenames, going through all mods, in which the provided
 	// generic filename is found.
 	// The list is ordered the same way as locate() is searching for files, so
